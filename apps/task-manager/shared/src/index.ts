@@ -6,3 +6,4 @@ export * from "./http-client.js";
 export * from "./health.js";
 export * from "./env.js";
 export * from "./server.js";
+export * from "./contracts/index.js";
