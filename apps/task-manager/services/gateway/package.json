@@ -11,9 +11,12 @@
   },
   "dependencies": {
     "@task-manager/shared": "*",
-    "express": "^5.3.0"
+    "cookie-parser": "^1.4.7",
+    "express": "^5.3.0",
+    "jose": "^6.3.1"
   },
   "devDependencies": {
+    "@types/cookie-parser": "^1.4.10",
     "@types/express": "^5.0.6",
     "@types/supertest": "^7.2.1",
     "supertest": "^7.3.2"
