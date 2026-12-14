@@ -8,6 +8,16 @@ const UpstreamErrorBody = z.object({
 });
 
 /**
+ * A service saying the resource is missing. A 404 without the standard body
+ * (e.g. a wrong base URL) does not count.
+ */
+export function isUpstreamNotFound(err: unknown): boolean {
+  if (!(err instanceof ServiceCallError) || err.status !== 404) return false;
+  const parsed = UpstreamErrorBody.safeParse(err.body);
+  return parsed.success && parsed.data.error.code === "NOT_FOUND";
+}
+
+/**
  * Passes a service's 4xx on to the browser. Everything else, including a 4xx
  * without the standard error body, is left to the shared handler (502).
  */

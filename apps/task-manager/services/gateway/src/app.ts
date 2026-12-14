@@ -7,8 +7,10 @@ import {
   type Logger,
   type ServiceClient,
 } from "@task-manager/shared";
+import { requireSession } from "./auth-middleware.js";
 import { handleRequestErrors } from "./request-errors.js";
 import { authRoutes, logoutRoute } from "./routes/auth.js";
+import { meRoutes } from "./routes/me.js";
 import { passThroughClientErrors } from "./upstream-errors.js";
 
 export type Upstreams = {
@@ -33,8 +35,10 @@ export type AppDeps = {
  * logs. It does NOT trust an incoming x-user-id header: identity comes only
  * from the session cookie.
  */
-export function createApp({ log, upstreams, webOrigin, secureCookies }: AppDeps): Express {
+export function createApp(deps: AppDeps): Express {
+  const { log, upstreams, webOrigin, jwtSecret, secureCookies } = deps;
   const app = express();
+  const session = requireSession(jwtSecret, log);
   app.disable("x-powered-by");
   app.use(requestContext(log, { trustUserIdHeader: false }));
 
@@ -71,6 +75,7 @@ export function createApp({ log, upstreams, webOrigin, secureCookies }: AppDeps)
   );
 
   app.use(authRoutes({ log, users: upstreams.users, secureCookies }));
+  app.use(meRoutes({ log, users: upstreams.users, secureCookies, requireSession: session }));
 
   app.use(notFoundHandler);
   app.use(passThroughClientErrors);
