@@ -1,0 +1,35 @@
+{
+  "name": "bug-triage-swarm",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "workspaces": [
+    "apps/task-manager/shared",
+    "apps/task-manager/services/*",
+    "apps/task-manager/web",
+    "apps/task-manager/e2e"
+  ],
+  "scripts": {
+    "dev": "docker compose -f apps/task-manager/docker-compose.yml up --build",
+    "down": "docker compose -f apps/task-manager/docker-compose.yml down",
+    "prisma:generate": "npm run prisma:generate --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "npm run test --workspaces --if-present",
+    "test:e2e": "npm run test:e2e -w @task-manager/e2e"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.0",
+    "@types/node": "^22.20.8",
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.3",
+    "tsx": "^4.23.16",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.76.0",
+    "vitest": "^5.1.2"
+  }
+}
