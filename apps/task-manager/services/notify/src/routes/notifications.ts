@@ -1,5 +1,11 @@
 import { Router } from "express";
-import { CreateNotificationBody, getContext, type Logger } from "@task-manager/shared";
+import {
+  CreateNotificationBody,
+  getContext,
+  ListNotificationsQuery,
+  type Logger,
+  type NotificationListResponse,
+} from "@task-manager/shared";
 import type { PrismaClient } from "../db.js";
 import { Prisma } from "../generated/prisma/client.js";
 import { parse, requireCallerId } from "../http.js";
@@ -42,6 +48,28 @@ export function notificationRoutes({ log, prisma }: NotificationRouteDeps): Rout
       );
       res.status(200).json(stored);
     }
+  });
+
+  router.get("/notifications", async (req, res) => {
+    // The recipient is always the caller; the query schema strips any `userId`.
+    const userId = requireCallerId();
+    const { unread, limit } = parse(ListNotificationsQuery, req.query);
+
+    // One transaction, so both reads see the same snapshot and the count matches the items.
+    const [rows, unreadCount] = await prisma.$transaction([
+      prisma.notification.findMany({
+        where: { userId, ...(unread && { readAt: null }) },
+        orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+        take: limit,
+      }),
+      prisma.notification.count({ where: { userId, readAt: null } }),
+    ]);
+
+    const body: NotificationListResponse = {
+      items: rows.map(toNotificationResponse),
+      unreadCount,
+    };
+    res.status(200).json(body);
   });
 
   return router;
