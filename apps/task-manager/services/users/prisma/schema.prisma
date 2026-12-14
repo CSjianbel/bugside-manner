@@ -1,0 +1,11 @@
+// users service: owns the users_db schema.
+// Tables (User, Team, TeamMember) are added in phase 2; see docs/plan.md.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "mysql"
+}
