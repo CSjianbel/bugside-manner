@@ -1,0 +1,10 @@
+{
+  "name": "@task-manager/e2e",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test:e2e": "vitest run",
+    "typecheck": "tsc -p tsconfig.json"
+  }
+}
