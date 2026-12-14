@@ -10,6 +10,8 @@ const app = createApp({
   checkDb: async () => {
     await prisma.$queryRaw`SELECT 1`;
   },
+  prisma,
+  jwtSecret: requireEnv("JWT_SECRET"),
 });
 
 startServer(app, envInt("PORT", 8080), log, () => prisma.$disconnect());
