@@ -1,12 +1,14 @@
 import { defineConfig } from "prisma/config";
 
-// The connection URL lives here instead of schema.prisma (Prisma 7).
-// `prisma generate` doesn't connect, so an empty URL is fine for it.
+// Containers always set DATABASE_URL. On the host (tests, `migrate dev`) it
+// falls back to the throwaway test database: `docker compose --profile test up -d mysql-test`.
+const TEST_DB = "mysql://tasks_svc:tasks_dev_pw@127.0.0.1:3307";
+
 export default defineConfig({
   schema: "prisma/schema.prisma",
   migrations: { path: "prisma/migrations" },
   datasource: {
-    url: process.env.DATABASE_URL ?? "",
-    shadowDatabaseUrl: process.env.SHADOW_DATABASE_URL,
+    url: process.env.DATABASE_URL ?? `${TEST_DB}/tasks_db`,
+    shadowDatabaseUrl: process.env.SHADOW_DATABASE_URL ?? `${TEST_DB}/tasks_db_shadow`,
   },
 });
