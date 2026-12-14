@@ -1,5 +1,4 @@
-// users service: owns the users_db schema.
-// Tables (User, Team, TeamMember) are added in phase 2; see docs/plan.md.
+// users service: owns the users_db schema (docs/plan.md section 3).
 
 generator client {
   provider = "prisma-client"
@@ -8,4 +7,47 @@ generator client {
 
 datasource db {
   provider = "mysql"
+}
+
+model User {
+  id           String   @id @default(uuid()) @db.Char(36)
+  /// Stored lowercased; the unique constraint is what detects a duplicate registration.
+  email        String   @unique @db.VarChar(255)
+  name         String   @db.VarChar(100)
+  passwordHash String   @db.VarChar(255)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  createdTeams Team[]
+  memberships  TeamMember[]
+}
+
+model Team {
+  id        String   @id @default(uuid()) @db.Char(36)
+  name      String   @db.VarChar(100)
+  createdBy String   @db.Char(36)
+  createdAt DateTime @default(now())
+
+  creator User         @relation(fields: [createdBy], references: [id])
+  members TeamMember[]
+}
+
+enum TeamRole {
+  OWNER
+  MEMBER
+}
+
+model TeamMember {
+  teamId   String   @db.Char(36)
+  userId   String   @db.Char(36)
+  role     TeamRole
+  joinedAt DateTime @default(now())
+
+  team Team @relation(fields: [teamId], references: [id])
+  user User @relation(fields: [userId], references: [id])
+
+  /// Serves the membership check, and listing a team's members.
+  @@id([teamId, userId])
+  /// Listing the teams a user belongs to (the primary key can't: userId is its second column).
+  @@index([userId])
 }
