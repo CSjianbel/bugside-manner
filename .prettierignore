@@ -2,3 +2,5 @@ node_modules
 **/.next
 **/src/generated
 package-lock.json
+apps/task-manager/web/tsconfig.json
+apps/task-manager/web/AGENTS.md
