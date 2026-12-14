@@ -1,0 +1,11 @@
+// tasks service: owns the tasks_db schema.
+// Tables (Task) are added in phase 2; see docs/plan.md.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "mysql"
+}
