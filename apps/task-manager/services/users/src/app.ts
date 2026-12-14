@@ -9,6 +9,7 @@ import {
 } from "@task-manager/shared";
 import type { PrismaClient } from "./db.js";
 import { authRoutes } from "./routes/auth.js";
+import { userRoutes } from "./routes/users.js";
 
 export type AppDeps = {
   log: Logger;
@@ -28,6 +29,7 @@ export function createApp({ log, checkDb, prisma, jwtSecret }: AppDeps): Express
   app.use(healthRoutes({ db: checkDb }));
 
   app.use(authRoutes({ log, prisma, jwtSecret }));
+  app.use(userRoutes({ prisma }));
 
   app.use(notFoundHandler);
   app.use(errorHandler(log));
