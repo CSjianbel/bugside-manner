@@ -2,6 +2,8 @@ import { Router } from "express";
 import {
   CreateNotificationBody,
   getContext,
+  HttpError,
+  IdParams,
   ListNotificationsQuery,
   type Logger,
   type NotificationListResponse,
@@ -70,6 +72,30 @@ export function notificationRoutes({ log, prisma }: NotificationRouteDeps): Rout
       unreadCount,
     };
     res.status(200).json(body);
+  });
+
+  router.post("/notifications/:id/read", async (req, res) => {
+    const userId = requireCallerId();
+    const { id } = parse(IdParams, req.params);
+
+    // The `readAt: null` condition makes the first read atomic: of several
+    // simultaneous requests only one updates the row, and `readAt` never moves.
+    // Both queries filter on the recipient, so the database decides ownership.
+    const { count } = await prisma.notification.updateMany({
+      where: { id, userId, readAt: null },
+      data: { readAt: new Date() },
+    });
+    const row = await prisma.notification.findFirst({ where: { id, userId } });
+    if (!row) throw new HttpError(404, "NOT_FOUND", "Notification not found");
+
+    const stored = toNotificationResponse(row);
+    if (count === 1) {
+      log.info(
+        { notificationId: stored.id, taskId: stored.payload.taskId, recipientId: stored.userId },
+        "notification read",
+      );
+    }
+    res.status(200).json(stored);
   });
 
   return router;
