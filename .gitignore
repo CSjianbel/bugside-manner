@@ -10,3 +10,4 @@ runs/
 *.tsbuildinfo
 next-env.d.ts
 **/src/generated/
+build-swarm/runs/
