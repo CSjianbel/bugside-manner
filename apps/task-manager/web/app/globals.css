@@ -1,0 +1,125 @@
+@import "tailwindcss";
+
+/*
+ * Design tokens. Cool mineral neutrals, deep navy for text and actions, and one
+ * warm signal: marigold means "this needs you" (unread, assigned to you, the
+ * handoff) and nothing else.
+ */
+@theme {
+  --color-fog: #eef1ef;
+  --color-fog-deep: #e1e7e3;
+  --color-paper: #fcfdfc;
+  --color-line: #d3dbd7;
+  /* Borders of inputs and buttons: 3:1 against paper and fog. */
+  --color-control: #7a8592;
+  --color-ink: #1c2541;
+  --color-ink-raised: #2c3760;
+  --color-graphite: #525b6c;
+  --color-marigold: #f0b429;
+  --color-pine: #2e6b5e;
+  --color-brick: #b4443a;
+  --color-brick-wash: #f9ecea;
+  /* Avatar tones only. */
+  --color-slate: #3f5f7d;
+  --color-plum: #6b4a70;
+
+  /* Radius follows size and importance: a sheet is not a chip. */
+  --radius-field: 0.375rem;
+  --radius-control: 0.5rem;
+  --radius-ticket: 0.625rem;
+  --radius-sheet: 1rem;
+
+  /* Only things that float cast a shadow. */
+  --shadow-float: 0 12px 32px -12px rgb(28 37 65 / 0.28), 0 2px 6px rgb(28 37 65 / 0.08);
+}
+
+@theme inline {
+  --font-sans: var(--font-instrument), system-ui, sans-serif;
+  --font-display: var(--font-bricolage), system-ui, sans-serif;
+}
+
+@layer base {
+  body {
+    background-color: var(--color-fog);
+    color: var(--color-ink);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .link {
+    color: var(--color-ink);
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  /* A work ticket: a body, a perforation, and a stub with notched sides. */
+  .ticket {
+    border-radius: var(--radius-ticket);
+    background-color: var(--color-paper);
+  }
+
+  .ticket-stub {
+    position: relative;
+    border-top: 2px dashed var(--color-line);
+  }
+
+  .ticket-stub::before,
+  .ticket-stub::after {
+    content: "";
+    position: absolute;
+    top: -9px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    /* Matches whatever the ticket lies on. */
+    background-color: var(--ticket-backdrop, var(--color-ink));
+  }
+
+  .ticket-stub::before {
+    left: -8px;
+  }
+
+  .ticket-stub::after {
+    right: -8px;
+  }
+
+  /* Menus grow out of the button that opened them. */
+  .menu-panel {
+    transform-origin: top right;
+    animation: menu-in 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+}
+
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
+}

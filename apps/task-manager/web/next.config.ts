@@ -4,6 +4,15 @@ import type { NextConfig } from "next";
 // services behind the gateway; no API routes or server actions here.
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  turbopack: {
+    rules: {
+      // Only the shared contracts need this; see the loader for why.
+      "*.ts": {
+        condition: { path: /shared\/src\/contracts\// },
+        loaders: ["./loaders/strip-js-extension.cjs"],
+      },
+    },
+  },
 };
 
 export default nextConfig;

@@ -1,11 +1,5 @@
-import { StackStatus } from "./stack-status";
+import { redirect } from "next/navigation";
 
 export default function Home() {
-  return (
-    <main>
-      <h1>Task Manager</h1>
-      <p>Placeholder page. Login, teams and tasks arrive in phase 2.</p>
-      <StackStatus />
-    </main>
-  );
+  redirect("/teams");
 }
