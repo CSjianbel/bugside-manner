@@ -1,0 +1,170 @@
+# Task manager: local development stack.
+#
+#   docker compose up --build                 # start everything
+#   docker compose --profile test up -d mysql-test   # also start the test database
+#
+# Only `web` (3000) and `gateway` (4000) publish ports to the host.
+# Everything else is reachable only on the Compose network.
+
+name: task-manager
+
+x-db-passwords: &db-passwords
+  USERS_DB_PASSWORD: ${USERS_DB_PASSWORD:-users_dev_pw}
+  TASKS_DB_PASSWORD: ${TASKS_DB_PASSWORD:-tasks_dev_pw}
+  NOTIFY_DB_PASSWORD: ${NOTIFY_DB_PASSWORD:-notify_dev_pw}
+
+x-mysql: &mysql
+  image: mysql:8.4
+  environment:
+    <<: *db-passwords
+    MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root_dev_pw}
+  volumes:
+    - ./db/init:/docker-entrypoint-initdb.d:ro
+  healthcheck:
+    # TCP ping on 127.0.0.1, not the socket: during first-run init the server
+    # runs without networking, so this only passes once init has finished.
+    test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+    interval: 5s
+    timeout: 3s
+    retries: 30
+    start_period: 30s
+
+x-node: &node
+  build:
+    context: ../..
+    dockerfile: apps/task-manager/Dockerfile.dev
+  # No shared `image:` tag: parallel builds of one tag collide. Each service
+  # gets its own tag, and all of them share the same cached layers.
+  restart: unless-stopped
+  init: true
+  healthcheck: &node-health
+    test:
+      - CMD
+      - node
+      - -e
+      - "fetch('http://localhost:8080/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+    interval: 5s
+    timeout: 3s
+    retries: 30
+    start_period: 60s
+
+x-node-env: &node-env
+  NODE_ENV: development
+  LOG_LEVEL: ${LOG_LEVEL:-info}
+  PORT: "8080"
+
+x-start-db-service: &start-db-service sh -c "npm run prisma:generate && npm run migrate:deploy && npm run dev"
+
+services:
+  mysql:
+    <<: *mysql
+    volumes:
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+      - mysql-data:/var/lib/mysql
+
+  # Throwaway database for integration tests (and, later, the triage swarm).
+  # Data lives in memory and is gone when the container stops.
+  mysql-test:
+    <<: *mysql
+    profiles: [test]
+    tmpfs:
+      - /var/lib/mysql
+
+  users:
+    <<: *node
+    working_dir: /repo/apps/task-manager/services/users
+    command: *start-db-service
+    environment:
+      <<: *node-env
+      DATABASE_URL: mysql://users_svc:${USERS_DB_PASSWORD:-users_dev_pw}@mysql:3306/users_db
+      SHADOW_DATABASE_URL: mysql://users_svc:${USERS_DB_PASSWORD:-users_dev_pw}@mysql:3306/users_db_shadow
+    volumes:
+      - ./shared/src:/repo/apps/task-manager/shared/src
+      - ./services/users/src:/repo/apps/task-manager/services/users/src
+      - ./services/users/prisma:/repo/apps/task-manager/services/users/prisma
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  tasks:
+    <<: *node
+    working_dir: /repo/apps/task-manager/services/tasks
+    command: *start-db-service
+    environment:
+      <<: *node-env
+      DATABASE_URL: mysql://tasks_svc:${TASKS_DB_PASSWORD:-tasks_dev_pw}@mysql:3306/tasks_db
+      SHADOW_DATABASE_URL: mysql://tasks_svc:${TASKS_DB_PASSWORD:-tasks_dev_pw}@mysql:3306/tasks_db_shadow
+      USERS_URL: http://users:8080
+      NOTIFY_URL: http://notify:8080
+    volumes:
+      - ./shared/src:/repo/apps/task-manager/shared/src
+      - ./services/tasks/src:/repo/apps/task-manager/services/tasks/src
+      - ./services/tasks/prisma:/repo/apps/task-manager/services/tasks/prisma
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  notify:
+    <<: *node
+    working_dir: /repo/apps/task-manager/services/notify
+    command: *start-db-service
+    environment:
+      <<: *node-env
+      DATABASE_URL: mysql://notify_svc:${NOTIFY_DB_PASSWORD:-notify_dev_pw}@mysql:3306/notify_db
+      SHADOW_DATABASE_URL: mysql://notify_svc:${NOTIFY_DB_PASSWORD:-notify_dev_pw}@mysql:3306/notify_db_shadow
+    volumes:
+      - ./shared/src:/repo/apps/task-manager/shared/src
+      - ./services/notify/src:/repo/apps/task-manager/services/notify/src
+      - ./services/notify/prisma:/repo/apps/task-manager/services/notify/prisma
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  gateway:
+    <<: *node
+    working_dir: /repo/apps/task-manager/services/gateway
+    command: npm run dev
+    environment:
+      <<: *node-env
+      USERS_URL: http://users:8080
+      TASKS_URL: http://tasks:8080
+      NOTIFY_URL: http://notify:8080
+      WEB_ORIGIN: http://localhost:3000
+    ports:
+      - "4000:8080"
+    volumes:
+      - ./shared/src:/repo/apps/task-manager/shared/src
+      - ./services/gateway/src:/repo/apps/task-manager/services/gateway/src
+    depends_on:
+      users:
+        condition: service_healthy
+      tasks:
+        condition: service_healthy
+      notify:
+        condition: service_healthy
+
+  web:
+    <<: *node
+    working_dir: /repo/apps/task-manager/web
+    command: npx next dev --hostname 0.0.0.0 --port 3000
+    environment:
+      NODE_ENV: development
+      NEXT_PUBLIC_API_URL: http://localhost:4000
+      WATCHPACK_POLLING: "true"
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./web/app:/repo/apps/task-manager/web/app
+    healthcheck:
+      <<: *node-health
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://localhost:3000/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+    depends_on:
+      gateway:
+        condition: service_healthy
+
+volumes:
+  mysql-data:
