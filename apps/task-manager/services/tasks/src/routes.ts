@@ -2,7 +2,9 @@ import { Router } from "express";
 import {
   CreateTaskBody,
   HttpError,
+  IdParams,
   ListTasksQuery,
+  UpdateTaskBody,
   validationDetails,
   type Logger,
   type ServiceClient,
@@ -13,6 +15,7 @@ import { requireCaller } from "./caller.js";
 import type { PrismaClient } from "./db.js";
 import { requireMember } from "./membership.js";
 import { toTaskResponse } from "./serialize.js";
+import { findTaskForCaller } from "./task-access.js";
 
 export type TaskRouteDeps = {
   log: Logger;
@@ -64,6 +67,30 @@ export function taskRoutes({ log, prisma, users }: TaskRouteDeps): Router {
     });
     log.info({ taskId: task.id, teamId }, "task created");
     res.status(201).json(toTaskResponse(task));
+  });
+
+  router.get("/tasks/:id", async (req, res) => {
+    const callerId = requireCaller();
+    const { id } = validate(IdParams, req.params);
+    const { task } = await findTaskForCaller({ prisma, users }, id, callerId);
+    res.json(toTaskResponse(task));
+  });
+
+  router.patch("/tasks/:id", async (req, res) => {
+    const callerId = requireCaller();
+    const { id } = validate(IdParams, req.params);
+    const { title, description, status, dueDate } = validate(UpdateTaskBody, req.body);
+    const { task } = await findTaskForCaller({ prisma, users }, id, callerId);
+
+    // Prisma leaves `undefined` fields alone and writes `null`.
+    const updated = await prisma.task.update({
+      where: { id },
+      data: { title, description, status, dueDate: dueDate && new Date(dueDate) },
+    });
+    if (updated.status !== task.status) {
+      log.info({ taskId: id, from: task.status, to: updated.status }, "task status changed");
+    }
+    res.json(toTaskResponse(updated));
   });
 
   return router;

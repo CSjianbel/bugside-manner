@@ -5,6 +5,11 @@ import {
   type TeamMemberResponse,
 } from "@task-manager/shared";
 
+/** The one 404, so a hidden task looks exactly like one that doesn't exist. */
+export function notFound() {
+  return new HttpError(404, "NOT_FOUND", "Not found");
+}
+
 /**
  * Asks users whether `userId` is in the team, and returns the membership.
  * A non-member gets 404, never 403, so nothing reveals that the team or its
@@ -20,7 +25,7 @@ export async function requireMember(
     return await users.get<TeamMemberResponse>(`/teams/${teamId}/members/${userId}`);
   } catch (err) {
     if (err instanceof ServiceCallError && err.status === 404) {
-      throw new HttpError(404, "NOT_FOUND", "Not found");
+      throw notFound();
     }
     throw err;
   }
