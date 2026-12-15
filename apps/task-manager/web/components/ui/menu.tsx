@@ -109,7 +109,7 @@ export function Menu({ label, trigger, header, items, open, onOpenChange }: Menu
         // Focusable, so pressing the header keeps focus inside and Escape still works.
         <div
           tabIndex={-1}
-          className="menu-panel absolute top-full right-0 z-20 mt-2 w-64 rounded-ticket border border-line bg-paper p-1.5 shadow-float"
+          className="menu-panel absolute top-full right-0 z-20 mt-2 w-64 rounded-menu border border-line bg-paper p-1.5 shadow-float"
         >
           {header}
           <div ref={listRef} id={id} role="menu" aria-label={label}>
@@ -128,7 +128,7 @@ export function Menu({ label, trigger, header, items, open, onOpenChange }: Menu
                   item.onSelect();
                 }}
                 className={clsx(
-                  "flex h-10 w-full items-center gap-2.5 rounded-field px-2.5 text-left text-[0.9375rem] font-medium hover:bg-fog focus:bg-fog",
+                  "flex h-10 w-full items-center gap-2.5 rounded-field px-2.5 text-left text-ui hover:bg-fog focus:bg-fog",
                   item.disabled && "cursor-progress text-graphite",
                 )}
               >

@@ -23,7 +23,7 @@ export function UserMenu({ user, loggingOut, onLogOut }: UserMenuProps) {
       trigger={
         <>
           <Avatar name={user.name} />
-          <span className="hidden max-w-40 truncate font-display text-[0.9375rem] font-semibold sm:block">
+          <span className="hidden max-w-40 truncate font-display text-ui font-semibold sm:block">
             {user.name}
           </span>
           <ChevronDown aria-hidden="true" className="size-4 text-graphite" />
@@ -31,8 +31,8 @@ export function UserMenu({ user, loggingOut, onLogOut }: UserMenuProps) {
       }
       header={
         <div className="mb-1.5 border-b border-line px-2.5 pt-1.5 pb-3">
-          <p className="truncate font-display font-semibold">{user.name}</p>
-          <p className="truncate text-sm text-graphite">{user.email}</p>
+          <p className="truncate font-display text-ui font-semibold">{user.name}</p>
+          <p className="truncate text-meta text-graphite">{user.email}</p>
         </div>
       }
       items={[

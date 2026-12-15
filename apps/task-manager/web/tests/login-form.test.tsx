@@ -40,6 +40,7 @@ describe("LoginForm", () => {
     expect(emailInput()).toHaveAttribute("type", "email");
     expect(passwordInput()).toHaveAttribute("type", "password");
     expect(submitButton()).toBeEnabled();
+    expect(submitButton()).not.toHaveAttribute("aria-disabled");
     const link = screen.getByRole("link", { name: /sign up|register|create/i });
     expect(link.getAttribute("href")).toMatch(/^\/register/);
   });
@@ -98,7 +99,7 @@ describe("LoginForm", () => {
     },
   );
 
-  it("disables the button while pending and does not submit twice", async () => {
+  it("blocks the button while pending, keeps focus on it and does not submit twice", async () => {
     const pending = deferred();
     const gateway = fakeGateway({ [ROUTE]: () => pending.promise });
     render(<LoginForm />);
@@ -109,7 +110,9 @@ describe("LoginForm", () => {
 
     await user.click(button);
 
-    await waitFor(() => expect(button).toBeDisabled());
+    // aria-disabled, not disabled: a keyboard user's focus must stay on the button.
+    await waitFor(() => expect(button).toHaveAttribute("aria-disabled", "true"));
+    expect(button).toHaveFocus();
     await user.click(button);
     await user.type(passwordInput(), "{Enter}");
     expect(gateway.callsTo(ROUTE)).toHaveLength(1);
@@ -129,6 +132,7 @@ describe("LoginForm", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(/email or password is incorrect/i);
     expect(navigations()).toHaveLength(0);
     expect(submitButton()).toBeEnabled();
+    expect(submitButton()).not.toHaveAttribute("aria-disabled");
     expect(emailInput()).toHaveValue(ada.email);
 
     // Trying again with the right password still honours `next`.
@@ -173,6 +177,7 @@ describe("LoginForm", () => {
     expect(alert.textContent?.trim()).toBeTruthy();
     expect(alert).not.toHaveTextContent(/failed to fetch|TypeError|<html|unexpected token/i);
     expect(submitButton()).toBeEnabled();
+    expect(submitButton()).not.toHaveAttribute("aria-disabled");
     expect(navigations()).toHaveLength(0);
   });
 });

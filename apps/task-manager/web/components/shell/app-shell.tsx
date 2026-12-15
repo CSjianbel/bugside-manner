@@ -3,6 +3,7 @@
 import { ApiMeResponse } from "@task-manager/shared/contracts";
 import { LoaderCircle } from "lucide-react";
 import Link from "next/link";
+import { MotionConfig } from "motion/react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Alert } from "@/components/ui/alert";
@@ -59,60 +60,62 @@ export function AppShell({ children }: { children: ReactNode }) {
     me.status === "error" && me.error instanceof ApiError && me.error.status === 401;
 
   return (
-    <div className="flex min-h-dvh flex-col">
-      <a
-        href="#main"
-        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-30 focus:rounded-control focus:bg-paper focus:px-4 focus:py-2"
-      >
-        Skip to content
-      </a>
-      <header className="border-b border-line bg-paper">
-        <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
-          <Link href="/teams" className="rounded-field">
-            <Logo />
-          </Link>
-          {me.status === "ready" && (
-            <div className="flex items-center gap-2">
-              <UserMenu user={me.data} loggingOut={loggingOut} onLogOut={logOut} />
-            </div>
+    <MotionConfig reducedMotion="user">
+      <div className="flex min-h-dvh flex-col">
+        <a
+          href="#main"
+          className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-30 focus:rounded-control focus:bg-paper focus:px-4 focus:py-2"
+        >
+          Skip to content
+        </a>
+        <header className="border-b border-line bg-paper">
+          <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+            <Link href="/teams" className="rounded-field">
+              <Logo />
+            </Link>
+            {me.status === "ready" && (
+              <div className="flex items-center gap-2">
+                <UserMenu user={me.data} loggingOut={loggingOut} onLogOut={logOut} />
+              </div>
+            )}
+          </div>
+        </header>
+
+        <main id="main" className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6 sm:py-12">
+          {logOutError && (
+            <Alert
+              className="mb-8"
+              action={
+                <Button variant="quiet" onClick={() => setLogOutError(undefined)}>
+                  Dismiss
+                </Button>
+              }
+            >
+              You&apos;re still logged in. {logOutError}
+            </Alert>
           )}
-        </div>
-      </header>
 
-      <main id="main" className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6 sm:py-12">
-        {logOutError && (
-          <Alert
-            className="mb-8"
-            action={
-              <Button variant="quiet" onClick={() => setLogOutError(undefined)}>
-                Dismiss
-              </Button>
-            }
-          >
-            You&apos;re still logged in. {logOutError}
-          </Alert>
-        )}
-
-        {me.status === "ready" ? (
-          <MeContext value={me.data}>{children}</MeContext>
-        ) : me.status === "error" && !signedOut ? (
-          <Alert
-            className="max-w-xl"
-            action={
-              <Button variant="quiet" onClick={me.reload}>
-                Try again
-              </Button>
-            }
-          >
-            We couldn&apos;t load your account. {describeError(me.error)}
-          </Alert>
-        ) : (
-          <p role="status" className="flex items-center gap-2.5 text-graphite">
-            <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
-            Loading your workspace
-          </p>
-        )}
-      </main>
-    </div>
+          {me.status === "ready" ? (
+            <MeContext value={me.data}>{children}</MeContext>
+          ) : me.status === "error" && !signedOut ? (
+            <Alert
+              className="max-w-xl"
+              action={
+                <Button variant="quiet" onClick={me.reload}>
+                  Try again
+                </Button>
+              }
+            >
+              We couldn&apos;t load your account. {describeError(me.error)}
+            </Alert>
+          ) : (
+            <p role="status" className="flex items-center gap-2.5 text-graphite">
+              <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
+              Loading your workspace
+            </p>
+          )}
+        </main>
+      </div>
+    </MotionConfig>
   );
 }

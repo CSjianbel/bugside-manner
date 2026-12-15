@@ -9,21 +9,24 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
       <aside className="hidden flex-col justify-between gap-12 overflow-hidden bg-ink p-12 text-paper lg:flex xl:p-16">
         <Logo />
         <div className="flex flex-col gap-12">
-          <p className="max-w-lg font-display text-5xl leading-[1.08] font-semibold tracking-tight text-balance">
-            Hand it over, and know it landed.
+          <p className="max-w-lg font-display text-hero text-balance">
+            Hand it over. They&apos;ll see it arrive.
           </p>
           <HandoffScene />
         </div>
-        <p className="max-w-sm text-[0.9375rem] text-paper/75">
+        <p className="max-w-sm text-ui font-normal text-paper/75">
           Assign a task to a teammate and they hear about it straight away.
         </p>
       </aside>
 
-      <div className="flex flex-col bg-paper px-5 py-6 sm:px-12">
-        <div className="lg:hidden">
-          <Logo />
+      <div className="bg-paper px-5 py-6 sm:px-12">
+        {/* One column for logo and form, so they line up between sm and lg. */}
+        <div className="mx-auto flex min-h-full w-full max-w-sm flex-col">
+          <div className="lg:hidden">
+            <Logo />
+          </div>
+          <main className="my-auto py-10">{children}</main>
         </div>
-        <main className="my-auto w-full max-w-sm py-10 sm:mx-auto">{children}</main>
       </div>
     </div>
   );

@@ -1,16 +1,27 @@
 "use client";
 
 import { ApiAuthResponse } from "@task-manager/shared/contracts";
-import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { ApiError, apiFetch } from "@/lib/api/client";
 import { describeError } from "@/lib/api/describe-error";
 import { safeNextPath } from "@/lib/session/next-path";
 
-/** Login and register differ only in their fields and endpoint. */
+// The address bar only changes through navigation, which remounts the form.
+const noSubscription = () => () => {};
+const currentSearch = () => window.location.search;
+const nextFrom = (search: string) => new URLSearchParams(search).get("next");
+
+/**
+ * Login and register differ only in their fields and endpoint.
+ *
+ * `?next=` is read from the address bar rather than `useSearchParams`, which
+ * would force a Suspense fallback and leave the first HTML without a form.
+ */
 export function useAuthForm(path: string, fields: readonly string[]) {
   const router = useRouter();
-  const next = useSearchParams().get("next");
+  // "" on the server and during hydration, so the form renders in the first HTML.
+  const search = useSyncExternalStore(noSubscription, currentSearch, () => "");
   const formRef = useRef<HTMLFormElement>(null);
   const busy = useRef(false);
   const [pending, setPending] = useState(false);
@@ -35,7 +46,7 @@ export function useAuthForm(path: string, fields: readonly string[]) {
     try {
       await apiFetch(path, { method: "POST", body, schema: ApiAuthResponse });
       // Stay pending while the next screen loads.
-      router.replace(safeNextPath(next));
+      router.replace(safeNextPath(nextFrom(window.location.search)));
     } catch (error) {
       const errors = error instanceof ApiError ? error.fieldErrors : {};
       if (fields.some((field) => errors[field]?.length)) setFieldErrors(errors);
@@ -46,8 +57,10 @@ export function useAuthForm(path: string, fields: readonly string[]) {
   }
 
   /** Carries `next` across to the other auth screen. */
-  const linkTo = (page: "/login" | "/register") =>
-    next ? `${page}?next=${encodeURIComponent(safeNextPath(next))}` : page;
+  const linkTo = (page: "/login" | "/register") => {
+    const next = nextFrom(search);
+    return next ? `${page}?next=${encodeURIComponent(safeNextPath(next))}` : page;
+  };
 
   return { formRef, onSubmit, pending, fieldErrors, formError, linkTo };
 }

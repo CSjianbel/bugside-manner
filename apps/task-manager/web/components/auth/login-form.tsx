@@ -16,8 +16,8 @@ export function LoginForm() {
 
   return (
     <>
-      <h1 className="font-display text-4xl font-bold tracking-tight">Log in</h1>
-      <p className="mt-2 text-graphite">See what your team has passed to you.</p>
+      <h1 className="font-display text-page">Log in</h1>
+      <p className="mt-2 text-body text-graphite">See what your team has passed to you.</p>
 
       {/* method="post" keeps the password out of the URL if submitted before hydration. */}
       <form
@@ -47,7 +47,7 @@ export function LoginForm() {
         </Button>
       </form>
 
-      <p className="mt-6 text-[0.9375rem] text-graphite">
+      <p className="mt-6 text-ui font-normal text-graphite">
         New here?{" "}
         <Link href={linkTo("/register")} className="link">
           Create an account

@@ -16,8 +16,8 @@ export function RegisterForm() {
 
   return (
     <>
-      <h1 className="font-display text-4xl font-bold tracking-tight">Create your account</h1>
-      <p className="mt-2 text-graphite">Then set up a team and start handing out work.</p>
+      <h1 className="font-display text-page">Create your account</h1>
+      <p className="mt-2 text-body text-graphite">Then set up a team and start handing out work.</p>
 
       {/* method="post" keeps the password out of the URL if submitted before hydration. */}
       <form
@@ -55,7 +55,7 @@ export function RegisterForm() {
         </Button>
       </form>
 
-      <p className="mt-6 text-[0.9375rem] text-graphite">
+      <p className="mt-6 text-ui font-normal text-graphite">
         Already have an account?{" "}
         <Link href={linkTo("/login")} className="link">
           Log in

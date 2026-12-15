@@ -18,7 +18,7 @@ export function Alert({ children, action, className }: AlertProps) {
         className,
       )}
     >
-      <p className="flex min-w-0 flex-1 basis-56 items-start gap-2.5 text-[0.9375rem]">
+      <p className="flex min-w-0 flex-1 basis-56 items-start gap-2.5 text-ui font-normal">
         <CircleAlert aria-hidden="true" className="mt-0.5 size-4.5 shrink-0 text-brick" />
         <span>{children}</span>
       </p>

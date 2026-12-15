@@ -48,6 +48,7 @@ describe("RegisterForm", () => {
     expect(emailInput()).toHaveAttribute("type", "email");
     expect(passwordInput()).toHaveAttribute("type", "password");
     expect(submitButton()).toBeEnabled();
+    expect(submitButton()).not.toHaveAttribute("aria-disabled");
     const link = screen.getByRole("link", { name: /log ?in|sign ?in/i });
     expect(link.getAttribute("href")).toMatch(/^\/login/);
   });
@@ -93,7 +94,7 @@ describe("RegisterForm", () => {
     },
   );
 
-  it("disables the button while pending and does not submit twice", async () => {
+  it("blocks the button while pending, keeps focus on it and does not submit twice", async () => {
     const pending = deferred();
     const gateway = fakeGateway({ [ROUTE]: () => pending.promise });
     render(<RegisterForm />);
@@ -102,7 +103,9 @@ describe("RegisterForm", () => {
 
     await user.click(button);
 
-    await waitFor(() => expect(button).toBeDisabled());
+    // aria-disabled, not disabled: a keyboard user's focus must stay on the button.
+    await waitFor(() => expect(button).toHaveAttribute("aria-disabled", "true"));
+    expect(button).toHaveFocus();
     await user.click(button);
     await user.type(passwordInput(), "{Enter}");
     expect(gateway.callsTo(ROUTE)).toHaveLength(1);
@@ -127,6 +130,7 @@ describe("RegisterForm", () => {
     expect(navigations()).toHaveLength(0);
     expect(nameInput()).toHaveValue(ada.name);
     expect(submitButton()).toBeEnabled();
+    expect(submitButton()).not.toHaveAttribute("aria-disabled");
 
     gateway.routes[ROUTE] = created;
     await user.clear(emailInput());
@@ -171,6 +175,7 @@ describe("RegisterForm", () => {
     expect(alert.textContent?.trim()).toBeTruthy();
     expect(alert).not.toHaveTextContent(/failed to fetch|TypeError|<html|unexpected token/i);
     expect(submitButton()).toBeEnabled();
+    expect(submitButton()).not.toHaveAttribute("aria-disabled");
     expect(navigations()).toHaveLength(0);
   });
 });
