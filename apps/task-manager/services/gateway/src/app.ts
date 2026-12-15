@@ -11,6 +11,7 @@ import { requireSession } from "./auth-middleware.js";
 import { handleRequestErrors } from "./request-errors.js";
 import { authRoutes, logoutRoute } from "./routes/auth.js";
 import { meRoutes } from "./routes/me.js";
+import { notificationRoutes } from "./routes/notifications.js";
 import { taskRoutes } from "./routes/tasks.js";
 import { teamRoutes } from "./routes/teams.js";
 import { passThroughClientErrors } from "./upstream-errors.js";
@@ -81,6 +82,8 @@ export function createApp(deps: AppDeps): Express {
   app.use(teamRoutes({ log, users: upstreams.users, requireSession: session }));
 
   app.use(taskRoutes({ log, tasks: upstreams.tasks, requireSession: session }));
+
+  app.use(notificationRoutes({ log, notify: upstreams.notify, requireSession: session }));
 
   app.use(notFoundHandler);
   app.use(passThroughClientErrors);
