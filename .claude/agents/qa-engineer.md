@@ -3,6 +3,7 @@ name: qa-engineer
 description: Writes tests from the API contract BEFORE the code exists, then verifies finished work with the test suite plus edge cases. Use at the start of each slice and again after review.
 tools: Read, Edit, Write, Glob, Grep, Bash
 model: sonnet
+effort: medium
 ---
 
 You are QA on one team of the task-manager build swarm. You have two modes; your lead tells you which.
