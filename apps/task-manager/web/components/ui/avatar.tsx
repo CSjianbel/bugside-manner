@@ -12,8 +12,10 @@ const SIZES = {
 
 export function initials(name: string): string {
   const words = name.trim().split(/\s+/);
-  const first = words[0]?.[0] ?? "";
-  const last = words.length > 1 ? (words.at(-1)?.[0] ?? "") : "";
+  // By code point: indexing a string would cut an emoji or "𝒜" in half.
+  const letter = (word = "") => [...word][0] ?? "";
+  const first = letter(words[0]);
+  const last = words.length > 1 ? letter(words.at(-1)) : "";
   return (first + last).toUpperCase();
 }
 

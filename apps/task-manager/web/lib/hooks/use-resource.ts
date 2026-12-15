@@ -9,7 +9,9 @@ export type Resource<T> =
  * Loads something on mount, with a way to try again.
  * `load` must be stable (module-level or memoised), or it will reload forever.
  */
-export function useResource<T>(load: () => Promise<T>): Resource<T> & { reload: () => void } {
+export function useResource<T>(
+  load: () => Promise<T>,
+): Resource<T> & { reload: () => void; update: (change: (data: T) => T) => void } {
   const [resource, setResource] = useState<Resource<T>>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
 
@@ -33,5 +35,12 @@ export function useResource<T>(load: () => Promise<T>): Resource<T> & { reload: 
     setAttempt((n) => n + 1);
   }, []);
 
-  return { ...resource, reload };
+  /** Changes loaded data in place, e.g. to add what the user just created, without a reload. */
+  const update = useCallback((change: (data: T) => T) => {
+    setResource((current) =>
+      current.status === "ready" ? { status: "ready", data: change(current.data) } : current,
+    );
+  }, []);
+
+  return { ...resource, reload, update };
 }
