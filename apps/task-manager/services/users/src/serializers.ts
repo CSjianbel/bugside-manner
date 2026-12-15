@@ -1,6 +1,18 @@
-import type { UserResponse } from "@task-manager/shared";
+import type { TeamResponse, TeamRole, UserResponse } from "@task-manager/shared";
 
 type UserFields = { id: string; email: string; name: string; createdAt: Date };
+type TeamFields = { id: string; name: string; createdBy: string; createdAt: Date };
+
+/** A team as the caller sees it; `myRole` comes from the caller's membership. */
+export function toTeamResponse(team: TeamFields, myRole: TeamRole): TeamResponse {
+  return {
+    id: team.id,
+    name: team.name,
+    createdBy: team.createdBy,
+    createdAt: team.createdAt.toISOString(),
+    myRole,
+  };
+}
 
 /** The Prisma `select` for reads that end in a response: it never loads `passwordHash`. */
 export const userSelect = { id: true, email: true, name: true, createdAt: true } as const;
