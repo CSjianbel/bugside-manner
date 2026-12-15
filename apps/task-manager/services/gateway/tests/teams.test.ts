@@ -227,6 +227,12 @@ describe("upstream responses with extra fields", () => {
     expect(calls).toHaveLength(1);
     expect(res.status).not.toBe(404);
     expect(res.text).not.toContain("$2b$10$");
+    // Either refused (502) or stripped down to exactly the clean team.
+    if (res.status < 300) {
+      expect(res.body).toEqual(method === "post" ? TEAM : { items: [TEAM] });
+    } else {
+      expect(res.status).toBe(502);
+    }
   });
 });
 
