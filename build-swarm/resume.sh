@@ -7,6 +7,10 @@
 #   MAX_PARALLEL=2 build-swarm/resume.sh           # at most 2 leads at a time (saves usage)
 set -euo pipefail
 
+# Model and effort for team leads (subagents set theirs in .claude/agents/).
+SWARM_MODEL="${SWARM_MODEL:-sonnet}"
+SWARM_EFFORT="${SWARM_EFFORT:-medium}"
+
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 WORKTREES="$(dirname "$REPO")/$(basename "$REPO")-worktrees"
 if [ $# -gt 0 ] && [ -d "$REPO/build-swarm/runs/$1" ]; then RUN_ID="$1"; shift; else
@@ -37,6 +41,7 @@ resume_team() {
       --resume "$sid" \
       --settings "$RUN_DIR/$team.settings.json" \
       --permission-mode dontAsk \
+      --model "$SWARM_MODEL" --effort "$SWARM_EFFORT" \
       --add-dir "$MAILBOX" \
       --output-format stream-json --verbose \
       >> "$log" 2>> "$RUN_DIR/$team.stderr" || echo "exit $?" >> "$RUN_DIR/$team.stderr"
