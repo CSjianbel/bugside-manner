@@ -27,10 +27,20 @@ interface MenuProps {
   items: MenuItem[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Width of the panel. It hangs from the trigger's right edge. */
+  panelWidth?: "w-48" | "w-64";
 }
 
 /** A dropdown following the ARIA menu button pattern: arrows move, Escape returns focus. */
-export function Menu({ label, trigger, header, items, open, onOpenChange }: MenuProps) {
+export function Menu({
+  label,
+  trigger,
+  header,
+  items,
+  open,
+  onOpenChange,
+  panelWidth = "w-64",
+}: MenuProps) {
   const id = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -101,7 +111,7 @@ export function Menu({ label, trigger, header, items, open, onOpenChange }: Menu
           setStartAtEnd(false);
           onOpenChange(!open);
         }}
-        className="flex h-11 items-center gap-2 rounded-control px-1.5 transition-colors duration-150 hover:bg-fog-deep"
+        className="flex h-11 min-w-11 items-center justify-center gap-2 rounded-control px-1.5 transition-colors duration-150 hover:bg-fog-deep"
       >
         {trigger}
       </button>
@@ -109,7 +119,10 @@ export function Menu({ label, trigger, header, items, open, onOpenChange }: Menu
         // Focusable, so pressing the header keeps focus inside and Escape still works.
         <div
           tabIndex={-1}
-          className="menu-panel absolute top-full right-0 z-20 mt-2 w-64 rounded-menu border border-line bg-paper p-1.5 shadow-float"
+          className={clsx(
+            "menu-panel absolute top-full right-0 z-20 mt-2 rounded-menu border border-line bg-paper p-1.5 shadow-float",
+            panelWidth,
+          )}
         >
           {header}
           <div ref={listRef} id={id} role="menu" aria-label={label}>
