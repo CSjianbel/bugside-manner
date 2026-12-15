@@ -9,6 +9,10 @@
 #   docker compose -f apps/task-manager/docker-compose.yml --profile test up -d --wait mysql-test
 set -euo pipefail
 
+# Model and effort for team leads (subagents set theirs in .claude/agents/).
+SWARM_MODEL="${SWARM_MODEL:-sonnet}"
+SWARM_EFFORT="${SWARM_EFFORT:-medium}"
+
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 WORKTREES="$(dirname "$REPO")/$(basename "$REPO")-worktrees"
 RUN_ID="$(date +%Y%m%d-%H%M%S)"
@@ -99,6 +103,7 @@ JSON
     claude -p "$prompt" \
       --settings "$settings" \
       --permission-mode dontAsk \
+      --model "$SWARM_MODEL" --effort "$SWARM_EFFORT" \
       --add-dir "$MAILBOX" \
       --output-format stream-json --verbose \
       > "$RUN_DIR/$team.log.jsonl" 2> "$RUN_DIR/$team.stderr" || echo "exit $?" >> "$RUN_DIR/$team.stderr"
