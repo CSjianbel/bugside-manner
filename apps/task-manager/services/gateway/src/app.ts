@@ -11,6 +11,7 @@ import { requireSession } from "./auth-middleware.js";
 import { handleRequestErrors } from "./request-errors.js";
 import { authRoutes, logoutRoute } from "./routes/auth.js";
 import { meRoutes } from "./routes/me.js";
+import { teamRoutes } from "./routes/teams.js";
 import { passThroughClientErrors } from "./upstream-errors.js";
 
 export type Upstreams = {
@@ -76,6 +77,7 @@ export function createApp(deps: AppDeps): Express {
 
   app.use(authRoutes({ log, users: upstreams.users, secureCookies }));
   app.use(meRoutes({ log, users: upstreams.users, secureCookies, requireSession: session }));
+  app.use(teamRoutes({ log, users: upstreams.users, requireSession: session }));
 
   app.use(notFoundHandler);
   app.use(passThroughClientErrors);
