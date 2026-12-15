@@ -101,10 +101,8 @@ async function send(
   route: Pick<Route, "method" | "path" | "body">,
   session?: string,
 ) {
-  const req = request(app)
-    [route.method](route.path)
-    .set("x-request-id", REQUEST_ID)
-    .set("cookie", session ?? (await cookie()));
+  const base = request(app)[route.method](route.path);
+  const req = base.set("x-request-id", REQUEST_ID).set("cookie", session ?? (await cookie()));
   return route.body === undefined ? req : req.send(route.body);
 }
 
@@ -122,8 +120,8 @@ describe.each(ROUTES)("$label", (route) => {
 
   it("calls tasks once with method, path, x-user-id, request ID and body", async () => {
     const { app, calls } = testApp({ tasks });
-    const req = request(app)
-      [route.method](route.path)
+    const base = request(app)[route.method](route.path);
+    const req = base
       .set("cookie", await cookie())
       .set("x-request-id", REQUEST_ID)
       .set("x-user-id", OTHER_ID); // spoofed: must be ignored
