@@ -5,7 +5,6 @@ import {
   notFoundHandler,
   requestContext,
   type ReadinessCheck,
-  type ServiceClient,
 } from "@task-manager/shared";
 import { bodyErrors } from "./body-errors.js";
 import { taskRoutes, type TaskRouteDeps } from "./routes.js";
@@ -13,8 +12,6 @@ import { taskRoutes, type TaskRouteDeps } from "./routes.js";
 export type AppDeps = TaskRouteDeps & {
   /** Resolves when the database answers. Injected so tests don't need MySQL. */
   checkDb: ReadinessCheck;
-  /** Used by the assign endpoint, which is not built yet. */
-  notify: ServiceClient;
 };
 
 /** Builds the Express app without starting it, so tests can call it with Supertest. */

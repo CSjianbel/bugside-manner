@@ -7,5 +7,5 @@ import { getContext, HttpError, Id } from "@task-manager/shared";
 export function requireCaller(): string {
   const caller = Id.safeParse(getContext()?.userId);
   if (!caller.success) throw new HttpError(401, "UNAUTHENTICATED", "Authentication required");
-  return caller.data;
+  return caller.data.toLowerCase();
 }
