@@ -71,6 +71,8 @@ export function TaskSheet({ taskId, label, from, onClose, children }: TaskSheetP
     if (!present) return;
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
+        // Something inside, such as the assignee picker, has already used it.
+        if (event.defaultPrevented) return;
         event.preventDefault();
         onClose();
         return;
@@ -105,6 +107,8 @@ export function TaskSheet({ taskId, label, from, onClose, children }: TaskSheetP
       />
       <motion.div
         ref={panel}
+        // So layout animations inside allow for the panel's scrolling.
+        layoutScroll
         role="dialog"
         aria-modal="true"
         aria-label={label}

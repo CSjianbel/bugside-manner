@@ -1,4 +1,5 @@
 import {
+  ApiAssignTaskBody,
   ApiTaskListResponse,
   ApiTaskResponse,
   ApiTeamMemberListResponse,
@@ -21,6 +22,13 @@ export const loadTask = (id: string) => apiFetch(taskPath(id), { schema: ApiTask
 
 export const createTask = (body: ApiCreateTaskBody) =>
   apiFetch("/api/tasks", { method: "POST", body, schema: ApiTaskResponse });
+
+export const assignTask = (id: string, body: ApiAssignTaskBody) =>
+  apiFetch(`${taskPath(id)}/assign`, {
+    method: "POST",
+    body: ApiAssignTaskBody.parse(body),
+    schema: ApiTaskResponse,
+  });
 
 export const updateTask = (id: string, body: ApiUpdateTaskBody) =>
   apiFetch(taskPath(id), { method: "PATCH", body, schema: ApiTaskResponse });

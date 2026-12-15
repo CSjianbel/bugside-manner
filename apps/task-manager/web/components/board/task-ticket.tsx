@@ -11,7 +11,7 @@ import { motion } from "motion/react";
 import { useState } from "react";
 import { Menu } from "@/components/ui/menu";
 import { spring } from "@/lib/motion";
-import { Assignee } from "./assignee";
+import { Assignee, type Arrival } from "./assignee";
 import { STATUS_LABEL, STATUSES } from "./status";
 
 const shortDate = new Intl.DateTimeFormat("en-GB", {
@@ -29,9 +29,11 @@ interface TaskTicketProps extends TicketActions {
   task: ApiTaskResponse;
   members: ApiTeamMemberResponse[];
   meId: string;
+  /** Set when someone has just been given this task and the sheet is out of the way. */
+  arrival?: Arrival;
 }
 
-export function TaskTicket({ task, members, meId, onOpen, onMove }: TaskTicketProps) {
+export function TaskTicket({ task, members, meId, arrival, onOpen, onMove }: TaskTicketProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const done = task.status === "DONE";
   const due = task.dueDate && shortDate.format(new Date(`${task.dueDate}T00:00:00Z`));
@@ -91,6 +93,7 @@ export function TaskTicket({ task, members, meId, onOpen, onMove }: TaskTicketPr
             members={members}
             meId={meId}
             needsMe={task.assigneeId === meId && !done}
+            arrival={arrival}
           />
           <Menu
             label={`Move ${task.title}`}

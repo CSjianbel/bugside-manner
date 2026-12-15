@@ -7,6 +7,8 @@
 export const spring = {
   /** Something travelling a long way: the handoff. */
   travel: { type: "spring", stiffness: 110, damping: 17 },
+  /** A person going from the picker onto a task: quick, with a little weight. */
+  handoff: { type: "spring", stiffness: 380, damping: 30 },
   /** A small mark landing: the marigold marker. */
   settle: { type: "spring", stiffness: 420, damping: 14 },
   /** Layout changes: tasks moving between columns, lists reordering. */

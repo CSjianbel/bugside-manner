@@ -21,6 +21,7 @@ import { STATUS_LABEL, STATUSES } from "./status";
 import { TaskEditor } from "./task-editor";
 import { MissingTask, TaskSheet } from "./task-sheet";
 import { TaskTicket } from "./task-ticket";
+import { useAssign } from "./use-assign";
 import { useCardFocus } from "./use-card-focus";
 import { useNotices } from "./use-notices";
 import { FIELD_NAMES, type DraftOptions, type Drafts, type LostSave } from "./use-task-draft";
@@ -47,11 +48,32 @@ export function TeamBoard({ teamId }: { teamId: string }) {
   /** The open sheet, by task, which hears about failures itself. */
   const editors = useRef(new Map<string, (lost: LostSave) => void>());
 
-  const attach = useCallback<DraftOptions["attach"]>((taskId, receive) => {
-    editors.current.set(taskId, receive);
-    unsaved.current.delete(taskId);
-    return () => void editors.current.delete(taskId);
-  }, []);
+  const assignment = useAssign({
+    send: list.assign,
+    isOpen: (id) => editors.current.has(id),
+    report,
+    clearNotice,
+    announce: (text) => setNote({ text }),
+    // In place: `reload` would swap the board, and any open sheet, for a spinner.
+    onNotMember: () =>
+      void loadMembers(teamId).then(
+        (fresh) => members.update(() => fresh),
+        () => {}, // The old list stays; the failure is already being reported.
+      ),
+  });
+  const { forget, arrived, handoff } = assignment;
+
+  const attach = useCallback<DraftOptions["attach"]>(
+    (taskId, receive) => {
+      editors.current.set(taskId, receive);
+      unsaved.current.delete(taskId);
+      return () => {
+        editors.current.delete(taskId);
+        forget(taskId);
+      };
+    },
+    [forget],
+  );
 
   /** Every save goes through here: a newer value replaces whatever was lost before. */
   const saveField = useCallback<DraftOptions["save"]>(
@@ -87,6 +109,8 @@ export function TeamBoard({ teamId }: { teamId: string }) {
   function move(task: ApiTaskResponse, status: TaskStatus) {
     if (task.status === status) return;
     setNote(undefined);
+    // Its drop has been seen; in another column it mustn't play again.
+    arrived();
     saveField(task.id, "status", { status }).then(
       (outcome) => {
         if (outcome === "saved") {
@@ -149,6 +173,8 @@ export function TeamBoard({ teamId }: { teamId: string }) {
             onClick={() => {
               setMineOnly(!mineOnly);
               setNote(undefined);
+              // A ticket the filter brings back later isn't arriving any more.
+              arrived();
             }}
             className="group inline-flex h-11 items-center gap-2 rounded-full border border-control bg-paper pr-5 pl-2 font-display text-ui font-semibold transition-colors duration-150 aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-paper"
           >
@@ -253,6 +279,13 @@ export function TeamBoard({ teamId }: { teamId: string }) {
                       task={task}
                       members={people}
                       meId={me.id}
+                      arrival={
+                        handoff?.taskId === task.id &&
+                        handoff.userId === task.assigneeId &&
+                        taskId !== task.id
+                          ? { key: handoff.key, drop: true, onDone: () => arrived(handoff.key) }
+                          : undefined
+                      }
                       onOpen={url.open}
                       onMove={move}
                     />
@@ -282,6 +315,9 @@ export function TeamBoard({ teamId }: { teamId: string }) {
                 initial={unsaved.current.get(open.id) ?? {}}
                 attach={attach}
                 onLostSave={onLostSave}
+                assignment={assignment.outcomes[open.id] ?? {}}
+                handoff={handoff?.taskId === open.id ? handoff : undefined}
+                onAssign={(person) => assignment.assign(open, person)}
               />
             ) : (
               <MissingTask taskId={taskId} teamId={teamId} onFound={adopt} />

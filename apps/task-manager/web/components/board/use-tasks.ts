@@ -2,7 +2,7 @@
 
 import type { ApiTaskResponse, UpdateTaskBodyParsed } from "@task-manager/shared/contracts";
 import { useCallback, useMemo, useRef, useState } from "react";
-import { loadTasks, updateTask } from "@/lib/api/tasks";
+import { assignTask, loadTasks, updateTask } from "@/lib/api/tasks";
 import { useResource } from "@/lib/hooks/use-resource";
 
 export type TaskField = keyof UpdateTaskBodyParsed;
@@ -10,7 +10,7 @@ export type SaveOutcome = "saved" | "superseded";
 
 interface Change {
   taskId: string;
-  patch: UpdateTaskBodyParsed;
+  patch: UpdateTaskBodyParsed | { assigneeId: string | null };
 }
 
 /**
@@ -54,8 +54,13 @@ export function useTasks(teamId: string) {
    * rejects or, if a newer save of the field has started since, resolves
    * "superseded": that one will say how it went.
    */
-  const save = useCallback(
-    (taskId: string, field: TaskField, patch: UpdateTaskBodyParsed): Promise<SaveOutcome> => {
+  const apply = useCallback(
+    (
+      taskId: string,
+      field: TaskField | "assigneeId",
+      patch: Change["patch"],
+      call: () => Promise<ApiTaskResponse>,
+    ): Promise<SaveOutcome> => {
       const change = { taskId, patch };
       const key = `${taskId}:${field}`;
       const version = (versions.current.get(key) ?? 0) + 1;
@@ -65,7 +70,7 @@ export function useTasks(teamId: string) {
 
       const send = async (): Promise<SaveOutcome> => {
         try {
-          const saved = await updateTask(taskId, patch);
+          const saved = await call();
           // Only the field we sent: the rest of the reply may be older than the screen.
           update((list) => ({
             items: list.items.map((task) =>
@@ -95,6 +100,19 @@ export function useTasks(teamId: string) {
     [update],
   );
 
+  const save = useCallback(
+    (taskId: string, field: TaskField, patch: UpdateTaskBodyParsed) =>
+      apply(taskId, field, patch, () => updateTask(taskId, patch)),
+    [apply],
+  );
+
+  /** Assigning has its own endpoint; it is never part of a PATCH. */
+  const assign = useCallback(
+    (taskId: string, assigneeId: string | null) =>
+      apply(taskId, "assigneeId", { assigneeId }, () => assignTask(taskId, { assigneeId })),
+    [apply],
+  );
+
   return {
     status: resource.status,
     error: resource.status === "error" ? resource.error : undefined,
@@ -102,5 +120,6 @@ export function useTasks(teamId: string) {
     tasks,
     adopt,
     save,
+    assign,
   };
 }

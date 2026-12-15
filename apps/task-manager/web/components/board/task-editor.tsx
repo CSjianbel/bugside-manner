@@ -4,7 +4,8 @@ import { TaskStatus, type ApiTeamMemberResponse } from "@task-manager/shared/con
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { TextField } from "@/components/ui/field";
-import { Assignee } from "./assignee";
+import { AssigneePicker, travelId } from "./assignee-picker";
+import type { AssignOutcome, Handoff } from "./use-assign";
 import { STATUS_LABEL, STATUSES } from "./status";
 import { TitleField } from "./title-field";
 import { MAX_LENGTH, useTaskDraft, type DraftOptions } from "./use-task-draft";
@@ -12,6 +13,10 @@ import { MAX_LENGTH, useTaskDraft, type DraftOptions } from "./use-task-draft";
 interface TaskEditorProps extends DraftOptions {
   members: ApiTeamMemberResponse[];
   meId: string;
+  assignment: AssignOutcome;
+  /** This task's handoff, if one was just made. */
+  handoff?: Handoff;
+  onAssign: (person: ApiTeamMemberResponse | null) => void;
 }
 
 const label = "font-display text-ui font-semibold";
@@ -22,7 +27,14 @@ const saveOnEnter = (event: React.KeyboardEvent<HTMLInputElement>) => {
   if (event.key === "Enter") event.currentTarget.blur();
 };
 
-export function TaskEditor({ members, meId, ...options }: TaskEditorProps) {
+export function TaskEditor({
+  members,
+  meId,
+  assignment,
+  handoff,
+  onAssign,
+  ...options
+}: TaskEditorProps) {
   const { task } = options;
   const draft = useTaskDraft(options);
 
@@ -105,10 +117,25 @@ export function TaskEditor({ members, meId, ...options }: TaskEditorProps) {
         />
       </div>
 
-      {/* Slice 4 puts the member picker here. */}
       <div className="flex flex-col gap-1.5">
         <p className={label}>Assignee</p>
-        <Assignee assigneeId={task.assigneeId} members={members} meId={meId} />
+        {assignment.failure && <Alert>{assignment.failure}</Alert>}
+        <AssigneePicker
+          taskId={task.id}
+          assigneeId={task.assigneeId}
+          members={members}
+          meId={meId}
+          needsMe={task.assigneeId === meId && task.status !== "DONE"}
+          arrival={
+            handoff && handoff.userId === task.assigneeId
+              ? { key: handoff.key, travelId: travelId(task.id, handoff.userId) }
+              : undefined
+          }
+          onChoose={onAssign}
+        />
+        <p role="status" className="min-h-5 text-meta text-graphite">
+          {assignment.said}
+        </p>
       </div>
 
       <p role="status" className="min-h-5 text-meta text-graphite">
