@@ -28,7 +28,7 @@ describe("running stack", () => {
     expect([...seen].sort()).toEqual([...services].sort());
   });
 
-  it("web app serves the placeholder page", async () => {
+  it("web app serves its home page", async () => {
     const res = await fetch(WEB_URL);
     expect(res.status).toBe(200);
     expect(await res.text()).toContain("Task Manager");
