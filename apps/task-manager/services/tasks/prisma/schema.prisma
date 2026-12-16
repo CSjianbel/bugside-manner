@@ -1,5 +1,6 @@
 // tasks service: owns the tasks_db schema.
-// Tables (Task) are added in phase 2; see docs/plan.md.
+// See docs/plan.md §3. teamId, creatorId and assigneeId point at rows in users_db,
+// so they are not foreign keys: membership is checked over REST.
 
 generator client {
   provider = "prisma-client"
@@ -8,4 +9,26 @@ generator client {
 
 datasource db {
   provider = "mysql"
+}
+
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  DONE
+}
+
+model Task {
+  id          String     @id @default(uuid()) @db.Char(36)
+  teamId      String     @db.Char(36)
+  title       String     @db.VarChar(200)
+  description String?    @db.Text
+  status      TaskStatus @default(TODO)
+  creatorId   String     @db.Char(36)
+  assigneeId  String?    @db.Char(36)
+  dueDate     DateTime?  @db.Date
+  createdAt   DateTime   @default(now()) @db.DateTime(3)
+  updatedAt   DateTime   @updatedAt @db.DateTime(3)
+
+  @@index([teamId, status])
+  @@index([assigneeId])
 }
