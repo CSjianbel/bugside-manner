@@ -20,6 +20,9 @@ import { requireMember } from "./membership.js";
 import { toTaskResponse } from "./serialize.js";
 import { findTaskForCaller } from "./task-access.js";
 
+/** Upper bound on one list response; a team board never needs more. */
+const MAX_TASKS_PER_LIST = 500;
+
 export type TaskRouteDeps = {
   log: Logger;
   prisma: PrismaClient;
@@ -54,6 +57,7 @@ export function taskRoutes({ log, prisma, users, notify }: TaskRouteDeps): Route
     const tasks = await prisma.task.findMany({
       where: { teamId, status, assigneeId },
       orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      take: MAX_TASKS_PER_LIST,
     });
     res.json({ items: tasks.map(toTaskResponse) } satisfies TaskListResponse);
   });
