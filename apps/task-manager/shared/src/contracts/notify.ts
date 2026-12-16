@@ -61,7 +61,7 @@ export type ListNotificationsQueryParsed = z.output<typeof ListNotificationsQuer
  * Newest first (`createdAt` desc, then `id`), at most `limit` items.
  * `unreadCount` is the caller's total unread count, independent of the filter and limit.
  */
-export const NotificationListResponse = z.object({
+export const NotificationListResponse = z.strictObject({
   items: z.array(NotificationResponse),
   unreadCount: z.number().int().min(0),
 });

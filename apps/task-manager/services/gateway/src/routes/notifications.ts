@@ -12,10 +12,6 @@ import {
 import { parseUpstream } from "../upstream-errors.js";
 import { parseInput } from "../validate.js";
 
-// The shared list schema strips unknown top-level keys; reject them instead so a
-// leaking upstream is a 502, not a silent pass-through.
-const ListResponse = NotificationListResponse.strict();
-
 export type NotificationRouteDeps = {
   log: Logger;
   notify: ServiceClient;
@@ -33,7 +29,7 @@ export function notificationRoutes({ log, notify, requireSession }: Notification
     if (query.unread !== undefined) params.set("unread", String(query.unread));
     params.set("limit", String(query.limit));
     const path = `/notifications?${params.toString()}`;
-    const list = parseUpstream(ListResponse, await notify.get(path), {
+    const list = parseUpstream(NotificationListResponse, await notify.get(path), {
       service: "notify",
       method: "GET",
       path,
