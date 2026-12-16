@@ -127,3 +127,70 @@ describe("createServiceClient", () => {
     expect(res.body.error.code).toBe("UPSTREAM_ERROR");
   });
 });
+
+describe("errorHandler client errors", () => {
+  function echoApp() {
+    const app = express();
+    app.use(requestContext(log, { trustUserIdHeader: true }));
+    app.use(express.json({ limit: "1kb" }));
+    app.post("/echo/:id", (req, res) => {
+      res.json(req.body);
+    });
+    app.use(notFoundHandler);
+    app.use(errorHandler(log));
+    return app;
+  }
+
+  it("keeps 413 for an oversized body", async () => {
+    const res = await request(echoApp())
+      .post("/echo/1")
+      .send({ text: "a".repeat(2000) });
+    expect(res.status).toBe(413);
+    expect(res.body.error.code).toBe("VALIDATION_FAILED");
+  });
+
+  it("keeps 415 for an unsupported charset", async () => {
+    const res = await request(echoApp())
+      .post("/echo/1")
+      .set("content-type", "application/json; charset=latin9")
+      .send("{}");
+    expect(res.status).toBe(415);
+    expect(res.body.error.code).toBe("VALIDATION_FAILED");
+  });
+
+  it("answers 400 for a badly encoded path", async () => {
+    const res = await request(echoApp()).post("/echo/%ZZ");
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe("VALIDATION_FAILED");
+  });
+
+  it("does not repeat the path of an unknown route", async () => {
+    const res = await request(echoApp()).get("/<script>");
+    expect(res.status).toBe(404);
+    expect(res.body.error.message).toBe("Not found");
+  });
+});
+
+describe("errorHandler upstream failures", () => {
+  it("does not log the upstream response body", async () => {
+    const quiet = createLogger("test");
+    const logged = vi.spyOn(quiet, "error");
+    const users = createServiceClient({
+      service: "users",
+      baseUrl: "http://users.test",
+      fetch: async () =>
+        new Response(JSON.stringify({ marker: "upstream-secret" }), { status: 500 }),
+    });
+    const app = express();
+    app.get("/call", async () => {
+      await users.get("/thing");
+    });
+    app.use(errorHandler(quiet));
+
+    const res = await request(app).get("/call");
+
+    expect(res.status).toBe(502);
+    expect(logged).toHaveBeenCalledOnce();
+    expect(JSON.stringify(logged.mock.calls)).not.toContain("upstream-secret");
+  });
+});

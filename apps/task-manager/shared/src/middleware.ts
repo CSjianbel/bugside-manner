@@ -57,8 +57,15 @@ export function setContextUserId(userId: string): void {
   if (ctx) ctx.userId = userId;
 }
 
-export const notFoundHandler: RequestHandler = (req, _res, next) => {
-  next(new HttpError(404, "NOT_FOUND", `No route for ${req.method} ${req.path}`));
+// A fixed message: the path is caller-controlled and already in the request log.
+export const notFoundHandler: RequestHandler = (_req, _res, next) => {
+  next(new HttpError(404, "NOT_FOUND", "Not found"));
+};
+
+// Our own wording: the original messages can repeat parts of the request.
+const CLIENT_ERROR_MESSAGES: Record<number, string> = {
+  413: "Request body is too large",
+  415: "Unsupported request body encoding or charset",
 };
 
 /** Turns any thrown error into the standard JSON error body. */
@@ -78,10 +85,22 @@ export function errorHandler(log: Logger): ErrorRequestHandler {
     } else if (err instanceof ServiceCallError) {
       status = 502;
       body = { code: "UPSTREAM_ERROR", message: `${err.service} is unavailable`, requestId };
-      log.error({ err, upstreamStatus: err.status }, "upstream call failed");
+      // Picked fields only: `err.body` is the upstream response and stays out of logs.
+      const { service, method, path, message, stack, cause } = err;
+      log.error(
+        {
+          err: { service, method, path, message, stack, cause: (cause as Error)?.message },
+          upstreamStatus: err.status,
+        },
+        "upstream call failed",
+      );
     } else if (isBodyParserError(err)) {
       status = 400;
       body = { code: "INVALID_JSON", message: "Request body is not valid JSON", requestId };
+    } else if (isClientError(err)) {
+      status = err.status;
+      const message = CLIENT_ERROR_MESSAGES[status] ?? "Invalid request";
+      body = { code: "VALIDATION_FAILED", message, requestId };
     } else {
       log.error({ err }, "unhandled error");
     }
@@ -96,4 +115,15 @@ function isBodyParserError(err: unknown): boolean {
     err !== null &&
     (err as { type?: string }).type === "entity.parse.failed"
   );
+}
+
+/**
+ * A 4xx raised by Express or its body parser: oversized or oddly encoded body
+ * (`type`), corrupt compressed body (`expose`), or a badly encoded path (`URIError`).
+ */
+function isClientError(err: unknown): err is { status: number } {
+  if (typeof err !== "object" || err === null) return false;
+  const { status, type, expose } = err as { status?: unknown; type?: unknown; expose?: unknown };
+  if (typeof status !== "number" || status < 400 || status >= 500) return false;
+  return typeof type === "string" || expose === true || err instanceof URIError;
 }
