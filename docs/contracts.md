@@ -37,6 +37,10 @@ Schema names: `<Verb><Thing>Body` for request bodies, `<Thing>Query` / `<Thing>P
 
 The gateway has its own rule: **session** means a valid `session` cookie (JWT, HS256, not expired). Missing or invalid → `401 UNAUTHENTICATED`.
 
+### CORS (gateway)
+
+The web app calls the gateway cross-origin with `credentials: "include"`. For requests whose `Origin` equals `WEB_ORIGIN` (`http://localhost:3000` locally) the gateway sends `Access-Control-Allow-Origin` with that exact origin (never `*`), `Access-Control-Allow-Credentials: true`, `Access-Control-Allow-Headers: content-type, x-request-id`, `Access-Control-Allow-Methods: GET, POST, PATCH, DELETE, OPTIONS`, `Access-Control-Expose-Headers: x-request-id` and `Vary: origin`. Preflight `OPTIONS` answers `204`. Other origins get no CORS headers. In Compose the gateway port is published on `127.0.0.1` only.
+
 ### Error body
 
 ```json
@@ -76,6 +80,8 @@ The gateway has its own rule: **session** means a valid `session` cookie (JWT, H
 | `ASSIGNEE_NOT_MEMBER` | 422    | assign to a user who isn't in the task's team                                     |
 | `UPSTREAM_ERROR`      | 502    | a called service answered 5xx, timed out or was unreachable                       |
 | `INTERNAL`            | 500    | anything unexpected                                                               |
+
+A request Express itself rejects keeps its 4xx status with code `VALIDATION_FAILED`: body over 100 kB (413), unsupported charset or encoding (415), badly encoded path or corrupt compressed body (400). The tasks service reports the body cases as `400`. An unknown route answers `404` with the message `Not found`.
 
 Every endpoint can also return `500 INTERNAL`; endpoints that call another service can return `502 UPSTREAM_ERROR`. These are not repeated below.
 
