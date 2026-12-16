@@ -1,8 +1,8 @@
 # Plan: bug-triage-swarm
 
-Status: **approved**. Phase 1 (skeleton) is built and waiting for review.
+Status: **approved**. Phases 1 and 2 (skeleton and demo app) are built and tested.
 
-Current focus: build the demo app (phases 1–2). The triage swarm (phase 3 onward) is on hold, and sections 8 and later describe it for reference only.
+Current focus: waiting for approval to start phase 3. The triage swarm (phase 3 onward) is on hold, and sections 8 and later describe it for reference only.
 
 ## 1. Goal
 
