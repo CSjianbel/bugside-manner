@@ -7,6 +7,14 @@ import {
   type Logger,
   type ServiceClient,
 } from "@task-manager/shared";
+import { requireSession } from "./auth-middleware.js";
+import { handleRequestErrors } from "./request-errors.js";
+import { authRoutes, logoutRoute } from "./routes/auth.js";
+import { meRoutes } from "./routes/me.js";
+import { notificationRoutes } from "./routes/notifications.js";
+import { taskRoutes } from "./routes/tasks.js";
+import { teamRoutes } from "./routes/teams.js";
+import { passThroughClientErrors } from "./upstream-errors.js";
 
 export type Upstreams = {
   users: ServiceClient;
@@ -19,15 +27,21 @@ export type AppDeps = {
   upstreams: Upstreams;
   /** Browser origin allowed to call the API with cookies (the web app). */
   webOrigin: string;
+  /** Secret the users service signs session JWTs with. */
+  jwtSecret: string;
+  /** Adds `Secure` to the session cookie (production, where the site is HTTPS). */
+  secureCookies: boolean;
 };
 
 /**
  * The only public entry point. It assigns the request ID that every service
- * logs. It does NOT trust an incoming x-user-id header: identity will come
- * from the session cookie (phase 2).
+ * logs. It does NOT trust an incoming x-user-id header: identity comes only
+ * from the session cookie.
  */
-export function createApp({ log, upstreams, webOrigin }: AppDeps): Express {
+export function createApp(deps: AppDeps): Express {
+  const { log, upstreams, webOrigin, jwtSecret, secureCookies } = deps;
   const app = express();
+  const session = requireSession(jwtSecret, log);
   app.disable("x-powered-by");
   app.use(requestContext(log, { trustUserIdHeader: false }));
 
@@ -48,6 +62,9 @@ export function createApp({ log, upstreams, webOrigin }: AppDeps): Express {
     next();
   });
 
+  // Before the body parser, so a bad body can't stop a logout.
+  app.use(logoutRoute({ secureCookies }));
+
   app.use(express.json({ limit: "100kb" }));
 
   // Ready only when every service is ready. Calls go through the shared
@@ -60,9 +77,17 @@ export function createApp({ log, upstreams, webOrigin }: AppDeps): Express {
     }),
   );
 
-  // Auth and /api/* routes are added in phase 2.
+  app.use(authRoutes({ log, users: upstreams.users, secureCookies }));
+  app.use(meRoutes({ log, users: upstreams.users, secureCookies, requireSession: session }));
+  app.use(teamRoutes({ log, users: upstreams.users, requireSession: session }));
+
+  app.use(taskRoutes({ log, tasks: upstreams.tasks, requireSession: session }));
+
+  app.use(notificationRoutes({ log, notify: upstreams.notify, requireSession: session }));
 
   app.use(notFoundHandler);
+  app.use(passThroughClientErrors);
+  app.use(handleRequestErrors);
   app.use(errorHandler(log));
   return app;
 }
