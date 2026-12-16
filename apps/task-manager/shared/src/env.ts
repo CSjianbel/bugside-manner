@@ -7,6 +7,15 @@ export function requireEnv(name: string): string {
   return value;
 }
 
+/** Like `requireEnv`, but rejects a secret shorter than `minLength` characters. */
+export function requireSecret(name: string, minLength = 32): string {
+  const value = requireEnv(name);
+  if (value.length < minLength) {
+    throw new Error(`${name} must be at least ${minLength} characters`);
+  }
+  return value;
+}
+
 export function envInt(name: string, fallback: number): number {
   const raw = process.env[name];
   if (!raw) return fallback;

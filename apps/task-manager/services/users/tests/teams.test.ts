@@ -174,6 +174,15 @@ describe("POST /teams", () => {
   });
 });
 
+describe("POST /teams with an unknown caller", () => {
+  it("answers 401, not 500, when x-user-id names no user", async () => {
+    const res = await postTeam("00000000-0000-4000-8000-000000000000", { name: "Ghost team" });
+    expect(res.status).toBe(401);
+    expect(res.body.error.code).toBe("UNAUTHENTICATED");
+    expect(await prisma.team.count()).toBe(0);
+  });
+});
+
 describe("POST /teams transaction", () => {
   // A temporary database constraint makes the OWNER membership insert fail, however
   // the service writes it (nested create, interactive or batch transaction).

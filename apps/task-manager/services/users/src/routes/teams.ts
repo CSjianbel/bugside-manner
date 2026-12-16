@@ -1,6 +1,12 @@
 import { Router } from "express";
-import { CreateTeamBody, type Logger, type TeamListResponse } from "@task-manager/shared";
+import {
+  CreateTeamBody,
+  HttpError,
+  type Logger,
+  type TeamListResponse,
+} from "@task-manager/shared";
 import type { PrismaClient } from "../db.js";
+import { Prisma } from "../generated/prisma/client.js";
 import { requireUserId } from "../require-user.js";
 import { toTeamResponse } from "../serializers.js";
 import { parseInput } from "../validate.js";
@@ -19,9 +25,17 @@ export function teamRoutes({ log, prisma }: TeamRouteDeps): Router {
     const { name } = parseInput(CreateTeamBody, req.body);
 
     // A nested create is one transaction: a team never exists without its OWNER.
-    const team = await prisma.team.create({
-      data: { name, createdBy: userId, members: { create: { userId, role: "OWNER" } } },
-    });
+    const team = await prisma.team
+      .create({
+        data: { name, createdBy: userId, members: { create: { userId, role: "OWNER" } } },
+      })
+      .catch((err: unknown) => {
+        // P2003: the foreign key on `createdBy` failed, so `x-user-id` names no user.
+        if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2003") {
+          throw new HttpError(401, "UNAUTHENTICATED", "Authentication required");
+        }
+        throw err;
+      });
 
     log.info({ teamId: team.id, userId }, "team created");
     res.status(201).json(toTeamResponse(team, "OWNER"));

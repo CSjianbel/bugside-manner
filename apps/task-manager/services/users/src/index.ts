@@ -1,4 +1,4 @@
-import { createLogger, envInt, requireEnv, startServer } from "@task-manager/shared";
+import { createLogger, envInt, requireEnv, requireSecret, startServer } from "@task-manager/shared";
 import { createApp } from "./app.js";
 import { createPrisma } from "./db.js";
 
@@ -11,7 +11,7 @@ const app = createApp({
     await prisma.$queryRaw`SELECT 1`;
   },
   prisma,
-  jwtSecret: requireEnv("JWT_SECRET"),
+  jwtSecret: requireSecret("JWT_SECRET"),
 });
 
 startServer(app, envInt("PORT", 8080), log, () => prisma.$disconnect());
