@@ -1,0 +1,145 @@
+"use client";
+
+import type { ApiTaskResponse, UpdateTaskBodyParsed } from "@task-manager/shared/contracts";
+import { useCallback, useMemo, useRef, useState } from "react";
+import { assignTask, loadTasks, updateTask } from "@/lib/api/tasks";
+import { useResource } from "@/lib/hooks/use-resource";
+
+export type TaskField = keyof UpdateTaskBodyParsed;
+export type SaveOutcome = "saved" | "superseded";
+
+interface Change {
+  taskId: string;
+  patch: UpdateTaskBodyParsed | { assigneeId: string | null };
+}
+
+/**
+ * The team's tasks, with optimistic edits. What the server has confirmed and
+ * what is still on its way are kept apart: the board shows one laid over the
+ * other, so a failed request is undone by forgetting it, and can't disturb a
+ * newer change or another task.
+ */
+export function useTasks(teamId: string) {
+  const load = useCallback(() => loadTasks(teamId), [teamId]);
+  const resource = useResource(load);
+  const { update } = resource;
+  const [changes, setChanges] = useState<Change[]>([]);
+  /** The latest request for each task field, so requests for it go out in order. */
+  const queues = useRef(new Map<string, Promise<unknown>>());
+  /** How many saves of each task field have been started. */
+  const versions = useRef(new Map<string, number>());
+
+  const confirmed = resource.status === "ready" ? resource.data.items : undefined;
+  const tasks = useMemo(
+    () =>
+      confirmed?.map((task) =>
+        changes
+          .filter((change) => change.taskId === task.id)
+          .reduce((shown, change) => ({ ...shown, ...change.patch }) as ApiTaskResponse, task),
+      ),
+    [confirmed, changes],
+  );
+
+  /** Adds a task we learned of another way: just created, or opened by link. */
+  const adopt = useCallback(
+    (task: ApiTaskResponse) =>
+      update((list) =>
+        list.items.some((item) => item.id === task.id) ? list : { items: [...list.items, task] },
+      ),
+    [update],
+  );
+
+  /**
+   * Takes a fresh copy of a task already listed, unless ours is newer. An equal
+   * `updatedAt` is taken too: a save moves it on but copies only its own field,
+   * so the others can still be behind.
+   */
+  const refresh = useCallback(
+    (task: ApiTaskResponse) =>
+      update((list) => ({
+        items: list.items.map((item) =>
+          item.id === task.id &&
+          task.teamId === teamId &&
+          Date.parse(task.updatedAt) >= Date.parse(item.updatedAt)
+            ? task
+            : item,
+        ),
+      })),
+    [update, teamId],
+  );
+
+  /**
+   * Changes one field. A refused change is undone here, and then either
+   * rejects or, if a newer save of the field has started since, resolves
+   * "superseded": that one will say how it went.
+   */
+  const apply = useCallback(
+    (
+      taskId: string,
+      field: TaskField | "assigneeId",
+      patch: Change["patch"],
+      call: () => Promise<ApiTaskResponse>,
+    ): Promise<SaveOutcome> => {
+      const change = { taskId, patch };
+      const key = `${taskId}:${field}`;
+      const version = (versions.current.get(key) ?? 0) + 1;
+      versions.current.set(key, version);
+      setChanges((all) => [...all, change]);
+      const forget = () => setChanges((all) => all.filter((other) => other !== change));
+
+      const send = async (): Promise<SaveOutcome> => {
+        try {
+          const saved = await call();
+          // Only the field we sent: the rest of the reply may be older than the screen.
+          update((list) => ({
+            items: list.items.map((task) =>
+              task.id === taskId
+                ? { ...task, [field]: saved[field], updatedAt: saved.updatedAt }
+                : task,
+            ),
+          }));
+          return "saved";
+        } catch (error) {
+          if (versions.current.get(key) !== version) return "superseded";
+          throw error;
+        } finally {
+          forget();
+        }
+      };
+
+      const earlier = queues.current.get(key);
+      const request = earlier ? earlier.then(send, send) : send();
+      queues.current.set(key, request);
+      const settled = () => {
+        if (queues.current.get(key) === request) queues.current.delete(key);
+      };
+      request.then(settled, settled);
+      return request;
+    },
+    [update],
+  );
+
+  const save = useCallback(
+    (taskId: string, field: TaskField, patch: UpdateTaskBodyParsed) =>
+      apply(taskId, field, patch, () => updateTask(taskId, patch)),
+    [apply],
+  );
+
+  /** Assigning has its own endpoint; it is never part of a PATCH. */
+  const assign = useCallback(
+    (taskId: string, assigneeId: string | null) =>
+      apply(taskId, "assigneeId", { assigneeId }, () => assignTask(taskId, { assigneeId })),
+    [apply],
+  );
+
+  return {
+    status: resource.status,
+    error: resource.status === "error" ? resource.error : undefined,
+    reload: resource.reload,
+    tasks,
+    adopt,
+    refresh,
+    save,
+    assign,
+  };
+}

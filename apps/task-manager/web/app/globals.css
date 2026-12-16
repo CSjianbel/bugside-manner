@@ -1,0 +1,187 @@
+@import "tailwindcss";
+
+/*
+ * Design tokens. Cool mineral neutrals, deep navy for text and actions, and one
+ * warm signal: marigold means "this needs you" (unread, assigned to you, the
+ * handoff) and nothing else. Pine means done, brick means error.
+ */
+@theme {
+  --color-fog: #eef1ef;
+  --color-fog-deep: #e1e7e3;
+  --color-paper: #fcfdfc;
+  --color-line: #d3dbd7;
+  /* Borders of inputs and buttons: 3:1 against paper and fog. */
+  --color-control: #7a8592;
+  --color-ink: #1c2541;
+  --color-ink-raised: #2c3760;
+  --color-graphite: #525b6c;
+  --color-marigold: #f0b429;
+  --color-pine: #2e6b5e;
+  --color-brick: #b4443a;
+  --color-brick-wash: #f9ecea;
+  /* Avatar tones only: carry no meaning. */
+  --color-slate: #3f5f7d;
+  --color-plum: #6b4a70;
+  --color-cocoa: #6b4f43;
+
+  /*
+   * Radius follows size and importance: a chip is not a sheet. Menus sit
+   * between a control and a ticket; items inside them use the field radius.
+   */
+  --radius-chip: 0.1875rem;
+  --radius-field: 0.375rem;
+  --radius-control: 0.625rem;
+  --radius-menu: 0.75rem;
+  --radius-ticket: 1rem;
+  --radius-sheet: 1.5rem;
+
+  /* Only things that float cast a shadow. */
+  --shadow-float: 0 12px 32px -12px rgb(28 37 65 / 0.28), 0 2px 6px rgb(28 37 65 / 0.08);
+
+  /*
+   * Type scale: size, line height, weight and tracking travel together.
+   * An explicit font-* utility still overrides the weight.
+   */
+  --text-meta: 0.8125rem;
+  --text-meta--line-height: 1.25rem;
+  --text-meta--font-weight: 400;
+
+  --text-ui: 0.9375rem;
+  --text-ui--line-height: 1.375rem;
+  --text-ui--font-weight: 500;
+
+  --text-body: 1rem;
+  --text-body--line-height: 1.6rem;
+  --text-body--font-weight: 400;
+
+  --text-ticket: 1.1875rem;
+  --text-ticket--line-height: 1.5rem;
+  --text-ticket--font-weight: 600;
+  --text-ticket--letter-spacing: -0.01em;
+
+  --text-sheet: 1.5rem;
+  --text-sheet--line-height: 1.875rem;
+  --text-sheet--font-weight: 600;
+  --text-sheet--letter-spacing: -0.015em;
+
+  --text-page: 2.25rem;
+  --text-page--line-height: 2.625rem;
+  --text-page--font-weight: 700;
+  --text-page--letter-spacing: -0.025em;
+
+  --text-hero: 3.25rem;
+  --text-hero--line-height: 3.5rem;
+  --text-hero--font-weight: 600;
+  --text-hero--letter-spacing: -0.03em;
+}
+
+@theme inline {
+  --font-sans: var(--font-instrument), system-ui, sans-serif;
+  --font-display: var(--font-bricolage), system-ui, sans-serif;
+}
+
+@layer base {
+  body {
+    background-color: var(--color-fog);
+    color: var(--color-ink);
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .link {
+    color: var(--color-ink);
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  /*
+   * A work ticket: a body and a stub, split by a perforation. The paper is a
+   * masked pseudo-element, so the notches are real holes, not painted discs:
+   * whatever the ticket lies on (a column, a drag shadow) shows through, and
+   * the content on top is never clipped. A ticket on a board needs a hairline
+   * or a tonal column behind it; paper on paper has no edge.
+   */
+  .ticket {
+    --notch: 8px;
+  }
+
+  .ticket-body,
+  .ticket-stub {
+    position: relative;
+    isolation: isolate;
+  }
+
+  .ticket-body::before,
+  .ticket-stub::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background-color: var(--color-paper);
+  }
+
+  .ticket-body::before {
+    border-radius: var(--radius-ticket) var(--radius-ticket) 0 0;
+    mask:
+      radial-gradient(circle var(--notch) at 0 100%, #0000 98%, #000) 0 0 / 51% 100% no-repeat,
+      radial-gradient(circle var(--notch) at 100% 100%, #0000 98%, #000) 100% 0 / 51% 100% no-repeat;
+  }
+
+  .ticket-stub::before {
+    border-radius: 0 0 var(--radius-ticket) var(--radius-ticket);
+    mask:
+      radial-gradient(circle var(--notch) at 0 0, #0000 98%, #000) 0 0 / 51% 100% no-repeat,
+      radial-gradient(circle var(--notch) at 100% 0, #0000 98%, #000) 100% 0 / 51% 100% no-repeat;
+  }
+
+  .ticket-stub::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: calc(var(--notch) + 6px);
+    left: calc(var(--notch) + 6px);
+    border-top: 2px dashed var(--color-line);
+  }
+
+  /* Menus grow out of the button that opened them. */
+  .menu-panel {
+    transform-origin: top right;
+    animation: menu-in 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+}
+
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
+}
