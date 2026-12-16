@@ -138,7 +138,8 @@ services:
       NOTIFY_URL: http://notify:8080
       WEB_ORIGIN: http://localhost:3000
     ports:
-      - "4000:8080"
+      # Loopback only: the default JWT_SECRET is public, so keep the API off the network.
+      - "127.0.0.1:4000:8080"
     volumes:
       - ./shared/src:/repo/apps/task-manager/shared/src
       - ./services/gateway/src:/repo/apps/task-manager/services/gateway/src
@@ -164,6 +165,7 @@ services:
       # Whole web folder, so config and style changes hot-reload too.
       # Anonymous volumes keep the container's own node_modules and build cache.
       - ./web:/repo/apps/task-manager/web
+      - ./shared/src:/repo/apps/task-manager/shared/src
       - /repo/apps/task-manager/web/node_modules
       - /repo/apps/task-manager/web/.next
     healthcheck:
