@@ -138,6 +138,17 @@ interface MissingTaskProps {
   onFound: (task: ApiTaskResponse) => void;
 }
 
+export function TaskNotFound() {
+  return (
+    <>
+      <h2 className="font-display text-sheet">Task not found</h2>
+      <p className="mt-2 text-graphite">
+        It may have been removed, or it belongs to another team. Close this to see the board.
+      </p>
+    </>
+  );
+}
+
 /** A link to a task the board doesn't have yet: fetch it, or say it isn't here. */
 export function MissingTask({ taskId, teamId, onFound }: MissingTaskProps) {
   const load = useCallback(() => loadTask(taskId), [taskId]);
@@ -155,16 +166,7 @@ export function MissingTask({ taskId, teamId, onFound }: MissingTaskProps) {
       found.error instanceof ApiError &&
       (found.error.status === 404 || found.error.status === 400));
 
-  if (notFound) {
-    return (
-      <>
-        <h2 className="font-display text-sheet">Task not found</h2>
-        <p className="mt-2 text-graphite">
-          It may have been removed, or it belongs to another team. Close this to see the board.
-        </p>
-      </>
-    );
-  }
+  if (notFound) return <TaskNotFound />;
   if (found.status === "error") {
     return (
       <Alert

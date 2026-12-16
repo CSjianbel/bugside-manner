@@ -4,6 +4,7 @@ import type { ApiTeamMemberResponse } from "@task-manager/shared/contracts";
 import { clsx } from "clsx";
 import { Check, ChevronDown, UserRoundX } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
+import Link from "next/link";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { Avatar } from "@/components/ui/avatar";
 import { spring } from "@/lib/motion";
@@ -45,6 +46,9 @@ export function AssigneePicker({
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement>(null);
+  const addLink = useRef<HTMLAnchorElement>(null);
+  /** Set when there is nobody else to hand the task to. */
+  const alone = members.length === 1 && members[0]?.userId === meId ? members[0] : undefined;
 
   const needle = query.trim().toLowerCase();
   const found: (ApiTeamMemberResponse | null)[] = members.filter((member) =>
@@ -104,6 +108,9 @@ export function AssigneePicker({
       event.stopPropagation();
       close();
     } else if (event.key === "Tab") {
+      // Between the search field and the link under the list, Tab is left alone.
+      const onLink = event.target === addLink.current;
+      if (addLink.current && (event.shiftKey ? onLink : !onLink)) return;
       // Tab onwards from the trigger, as what's focused is about to go. Going
       // back, the trigger is the stop itself.
       if (event.shiftKey && event.target !== trigger.current) event.preventDefault();
@@ -112,7 +119,7 @@ export function AssigneePicker({
       event.preventDefault();
       const step = event.key === "ArrowDown" ? 1 : -1;
       if (found.length) move((active + step + found.length) % found.length);
-    } else if (event.key === "Enter") {
+    } else if (event.key === "Enter" && event.target !== addLink.current) {
       event.preventDefault();
       const person = found[active];
       if (person !== undefined) choose(person);
@@ -196,7 +203,7 @@ export function AssigneePicker({
                   onClick={() => choose(person)}
                   className={clsx(
                     "flex min-h-12 cursor-pointer items-center gap-2.5 rounded-field px-2 py-1.5",
-                    at === active && "bg-fog-deep",
+                    at === active && "bg-fog-deep outline-2 -outline-offset-2 outline-ink",
                   )}
                 >
                   {person ? (
@@ -232,6 +239,22 @@ export function AssigneePicker({
           <p role="status" className={clsx("text-meta text-graphite", !found.length && "p-2")}>
             {found.length ? "" : "No one matches that. Try another name or email."}
           </p>
+          {alone && (
+            <p className="border-t border-line px-2 pt-2.5 pb-1.5 text-meta text-graphite">
+              Only you are in this team.{" "}
+              {alone.role === "OWNER" ? (
+                <Link
+                  ref={addLink}
+                  href={`/teams/${encodeURIComponent(alone.teamId)}/members`}
+                  className="link rounded-field"
+                >
+                  Add a member
+                </Link>
+              ) : (
+                "Ask the owner to add someone."
+              )}
+            </p>
+          )}
         </div>
       )}
     </div>

@@ -66,24 +66,8 @@ function TeamsContent({
         isEmpty ? "max-w-md" : "lg:grid-cols-[minmax(0,1fr)_21rem] lg:gap-16",
       )}
     >
-      {/* Always the same place in the tree, so focus survives the first team arriving. */}
-      <section
-        aria-labelledby="new-team-heading"
-        className="h-fit rounded-menu border border-line bg-paper p-5 sm:p-6 max-w-md lg:order-2"
-      >
-        <h2 id="new-team-heading" className="font-display text-ticket">
-          {isEmpty ? "Create your first team" : "New team"}
-        </h2>
-        <p className="mt-1.5 mb-5 text-ui font-normal text-graphite">
-          {isEmpty
-            ? "A team shares one board of tasks. Name it, then add the people you work with."
-            : "Name it, then add the people you work with."}
-        </p>
-        <CreateTeamForm onCreated={onCreated} />
-      </section>
-
       {!isEmpty && (
-        <ul className="border-t border-line lg:order-1">
+        <ul className="border-t border-line">
           <AnimatePresence initial={false}>
             {items.map((team) => (
               <motion.li
@@ -116,6 +100,25 @@ function TeamsContent({
           </AnimatePresence>
         </ul>
       )}
+
+      {/*
+       * After the list, so a phone shows my teams first. Always the same place in
+       * the tree, so focus survives the first team arriving.
+       */}
+      <section
+        aria-labelledby="new-team-heading"
+        className="h-fit max-w-md rounded-menu border border-line bg-paper p-5 sm:p-6"
+      >
+        <h2 id="new-team-heading" className="font-display text-ticket">
+          {isEmpty ? "Create your first team" : "New team"}
+        </h2>
+        <p className="mt-1.5 mb-5 text-ui font-normal text-graphite">
+          {isEmpty
+            ? "A team shares one board of tasks. Name it, then add the people you work with."
+            : "Name it, then add the people you work with."}
+        </p>
+        <CreateTeamForm onCreated={onCreated} />
+      </section>
     </div>
   );
 }

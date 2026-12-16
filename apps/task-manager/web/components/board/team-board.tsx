@@ -1,12 +1,13 @@
 "use client";
 
-import type { ApiTaskResponse, TaskStatus } from "@task-manager/shared/contracts";
+import { Id, type ApiTaskResponse, type TaskStatus } from "@task-manager/shared/contracts";
 import { LoaderCircle } from "lucide-react";
 import { AnimatePresence, LayoutGroup } from "motion/react";
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useMe } from "@/components/shell/me-context";
+import { TeamNav } from "@/components/teams/team-nav";
+import { TeamNotFound } from "@/components/teams/team-not-found";
 import { useTeamName } from "@/components/teams/use-team-name";
 import { Alert } from "@/components/ui/alert";
 import { Avatar } from "@/components/ui/avatar";
@@ -14,13 +15,14 @@ import { Button } from "@/components/ui/button";
 import { ApiError } from "@/lib/api/client";
 import { describeError } from "@/lib/api/describe-error";
 import { loadMembers, loadTask } from "@/lib/api/tasks";
+import { usePageTitle } from "@/lib/hooks/use-page-title";
 import { useResource } from "@/lib/hooks/use-resource";
 import { onTaskChanged } from "@/lib/session/task-events";
 import { BoardColumn } from "./board-column";
 import { CreateTaskForm } from "./create-task-form";
 import { STATUS_LABEL, STATUSES } from "./status";
 import { TaskEditor } from "./task-editor";
-import { MissingTask, TaskSheet } from "./task-sheet";
+import { MissingTask, TaskNotFound, TaskSheet } from "./task-sheet";
 import { TaskTicket } from "./task-ticket";
 import { useAssign } from "./use-assign";
 import { useCardFocus } from "./use-card-focus";
@@ -32,6 +34,7 @@ import { useTasks } from "./use-tasks";
 export function TeamBoard({ teamId }: { teamId: string }) {
   const me = useMe();
   const name = useTeamName(teamId);
+  usePageTitle(name);
   const list = useTasks(teamId);
   const { tasks, adopt, refresh, save } = list;
   const members = useResource(useCallback(() => loadMembers(teamId), [teamId]));
@@ -62,7 +65,7 @@ export function TeamBoard({ teamId }: { teamId: string }) {
         () => {}, // The old list stays; the failure is already being reported.
       ),
   });
-  const { forget, arrived, handoff } = assignment;
+  const { forget, arrived, handoff, receive } = assignment;
 
   /** The list as it is now, for effects that mustn't re-run when it changes. */
   const listed = useRef(tasks);
@@ -84,7 +87,31 @@ export function TeamBoard({ teamId }: { teamId: string }) {
     if (taskId) recheck(taskId);
   }, [taskId, recheck]);
 
-  useEffect(() => onTaskChanged(recheck), [recheck]);
+  /**
+   * A notification named a task, listed here or not. It only counts as arriving
+   * if it has become mine since the board last showed it.
+   */
+  const deliver = useCallback(
+    (id: string) => {
+      // Still loading: the list being fetched will have it.
+      if (!listed.current) return;
+      loadTask(id).then(
+        (task) => {
+          if (task.teamId !== teamId) return;
+          const before = listed.current?.find((item) => item.id === id);
+          // An older copy than ours says nothing new.
+          if (before && Date.parse(task.updatedAt) < Date.parse(before.updatedAt)) return;
+          if (before) refresh(task);
+          else adopt(task);
+          if (task.assigneeId === me.id && before?.assigneeId !== me.id) receive(id, me.id);
+        },
+        () => {}, // The copy we have, if any, stays.
+      );
+    },
+    [teamId, me.id, adopt, refresh, receive],
+  );
+
+  useEffect(() => onTaskChanged(deliver), [deliver]);
 
   const attach = useCallback<DraftOptions["attach"]>(
     (taskId, receive) => {
@@ -156,17 +183,7 @@ export function TeamBoard({ teamId }: { teamId: string }) {
       (error) => error instanceof ApiError && (error.status === 404 || error.status === 400),
     )
   ) {
-    return (
-      <>
-        <h1 className="font-display text-page">Team not found</h1>
-        <p className="mt-3 max-w-prose text-graphite">
-          It may not exist, or you&apos;re not a member of it. Ask its owner to add you.
-        </p>
-        <Link href="/teams" className="link mt-6 inline-block rounded-field">
-          Back to your teams
-        </Link>
-      </>
-    );
+    return <TeamNotFound />;
   }
 
   const people = members.status === "ready" ? members.data.items : [];
@@ -176,18 +193,20 @@ export function TeamBoard({ teamId }: { teamId: string }) {
 
   return (
     <div {...focus}>
-      <nav aria-label="Team" className="flex flex-wrap gap-x-6 gap-y-2 text-ui">
-        <Link href="/teams" className="link rounded-field font-normal">
-          All teams
-        </Link>
-        <Link href={`/teams/${encodeURIComponent(teamId)}/members`} className="link rounded-field">
-          Members
-        </Link>
-      </nav>
+      <TeamNav teamId={teamId} current="board" />
 
       <div className="mt-5 flex flex-wrap items-end justify-between gap-4">
-        <h1 id="board-title" tabIndex={-1} className="min-w-0 font-display text-page break-words">
-          {name ?? "Team board"}
+        <h1
+          id="board-title"
+          tabIndex={-1}
+          className="min-h-10.5 min-w-0 font-display text-page break-words"
+        >
+          {/* Unseen while the name is on its way, so the stand-in never flashes by. */}
+          {name === undefined ? (
+            <span className="sr-only">Team board</span>
+          ) : (
+            (name ?? "Team board")
+          )}
         </h1>
         {ready && (
           <button
@@ -267,7 +286,7 @@ export function TeamBoard({ teamId }: { teamId: string }) {
                     mineOnly
                       ? "Nothing assigned to you here."
                       : status === "TODO"
-                        ? "Add the first task above."
+                        ? "Add a task above."
                         : status === "IN_PROGRESS"
                           ? "Move a ticket here when work starts."
                           : "Finished tickets land here."
@@ -342,8 +361,11 @@ export function TeamBoard({ teamId }: { teamId: string }) {
                 handoff={handoff?.taskId === open.id ? handoff : undefined}
                 onAssign={(person) => assignment.assign(open, person)}
               />
-            ) : (
+            ) : Id.safeParse(taskId).success ? (
               <MissingTask taskId={taskId} teamId={teamId} onFound={adopt} />
+            ) : (
+              // Not an id at all, so there is nothing to ask the server for.
+              <TaskNotFound />
             )}
           </TaskSheet>
         )}

@@ -6,9 +6,8 @@ import {
 } from "@task-manager/shared/contracts";
 import { clsx } from "clsx";
 import { LoaderCircle } from "lucide-react";
-import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
-import { useCallback, type ReactNode } from "react";
+import { useCallback } from "react";
 import { useMe } from "@/components/shell/me-context";
 import { Alert } from "@/components/ui/alert";
 import { Avatar } from "@/components/ui/avatar";
@@ -18,6 +17,8 @@ import { describeError } from "@/lib/api/describe-error";
 import { useResource } from "@/lib/hooks/use-resource";
 import { duration, spring } from "@/lib/motion";
 import { AddMemberForm } from "./add-member-form";
+import { TeamNav } from "./team-nav";
+import { TeamNotFound } from "./team-not-found";
 
 /** A 404, or a 400 for a malformed id: there is no such team to show or retry. */
 function isNoSuchTeam(error: unknown): boolean {
@@ -29,11 +30,9 @@ interface MembersPanelProps {
   teamId: string;
   /** Names the team in the heading, when the page knows it. */
   teamName?: string;
-  /** Replaces the plain "Back to teams" link. */
-  nav?: ReactNode;
 }
 
-export function MembersPanel({ teamId, teamName, nav }: MembersPanelProps) {
+export function MembersPanel({ teamId, teamName }: MembersPanelProps) {
   const me = useMe();
   const load = useCallback(
     () =>
@@ -44,67 +43,47 @@ export function MembersPanel({ teamId, teamName, nav }: MembersPanelProps) {
   );
   const members = useResource(load);
 
-  const notFound = members.status === "error" && isNoSuchTeam(members.error);
+  if (members.status === "error" && isNoSuchTeam(members.error)) return <TeamNotFound />;
 
   return (
     <>
-      {!notFound &&
-        (nav ?? (
-          <Link href="/teams" className="link inline-block rounded-field text-ui font-normal">
-            Back to teams
-          </Link>
-        ))}
+      <TeamNav teamId={teamId} current="members" />
 
-      {notFound ? (
-        <div className="max-w-xl">
-          <h1 className="font-display text-page">We can&apos;t open this team</h1>
-          <p className="mt-3 text-body text-graphite">
-            Team not found, or you&apos;re not a member of it.{" "}
-            <Link href="/teams" className="link rounded-field">
-              Pick one of your teams
-            </Link>
-            .
-          </p>
-        </div>
-      ) : (
-        <>
-          <h1 className="mt-6 font-display text-page break-words">
-            {teamName ? `Members of ${teamName}` : "Members"}
-          </h1>
+      <h1 className="mt-5 font-display text-page break-words">
+        {teamName ? `Members of ${teamName}` : "Members"}
+      </h1>
 
-          {members.status === "loading" && (
-            <p role="status" className="mt-8 flex items-center gap-2.5 text-graphite">
-              <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
-              Loading members
-            </p>
+      {members.status === "loading" && (
+        <p role="status" className="mt-8 flex items-center gap-2.5 text-graphite">
+          <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
+          Loading members
+        </p>
+      )}
+
+      {members.status === "error" && (
+        <Alert
+          className="mt-8 max-w-xl"
+          action={
+            <Button variant="quiet" onClick={members.reload}>
+              Try again
+            </Button>
+          }
+        >
+          We couldn&apos;t load the members. {describeError(members.error)}
+        </Alert>
+      )}
+
+      {members.status === "ready" && (
+        <MemberList
+          teamId={teamId}
+          items={members.data.items}
+          canAdd={members.data.items.some(
+            (entry) => entry.userId === me.id && entry.role === "OWNER",
           )}
-
-          {members.status === "error" && (
-            <Alert
-              className="mt-8 max-w-xl"
-              action={
-                <Button variant="quiet" onClick={members.reload}>
-                  Try again
-                </Button>
-              }
-            >
-              We couldn&apos;t load the members. {describeError(members.error)}
-            </Alert>
-          )}
-
-          {members.status === "ready" && (
-            <MemberList
-              teamId={teamId}
-              items={members.data.items}
-              canAdd={members.data.items.some(
-                (entry) => entry.userId === me.id && entry.role === "OWNER",
-              )}
-              onAdded={(member) =>
-                members.update((data) => ({ ...data, items: [...data.items, member] }))
-              }
-            />
-          )}
-        </>
+          onAdded={(member) =>
+            members.update((data) => ({ ...data, items: [...data.items, member] }))
+          }
+        />
       )}
     </>
   );
@@ -152,7 +131,7 @@ function MemberList({
         </AnimatePresence>
       </ul>
 
-      {canAdd && (
+      {canAdd ? (
         <section
           aria-labelledby="add-member-heading"
           className="h-fit max-w-md rounded-menu border border-line bg-paper p-5 sm:p-6"
@@ -165,6 +144,8 @@ function MemberList({
           </p>
           <AddMemberForm teamId={teamId} onAdded={onAdded} />
         </section>
+      ) : (
+        <p className="h-fit text-ui font-normal text-graphite">Only the owner can add people.</p>
       )}
     </div>
   );

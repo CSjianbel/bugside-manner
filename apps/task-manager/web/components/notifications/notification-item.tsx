@@ -4,9 +4,10 @@ import type { ApiNotificationResponse } from "@task-manager/shared/contracts";
 import { clsx } from "clsx";
 import { motion } from "motion/react";
 import { Avatar } from "@/components/ui/avatar";
+import { DATE_LOCALE } from "@/lib/date-locale";
 import { spring } from "@/lib/motion";
 
-const WHEN = new Intl.DateTimeFormat("en-US", {
+const WHEN = new Intl.DateTimeFormat(DATE_LOCALE, {
   month: "short",
   day: "numeric",
   hour: "numeric",

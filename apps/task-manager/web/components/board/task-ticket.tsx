@@ -10,11 +10,12 @@ import { Check, ChevronDown } from "lucide-react";
 import { motion } from "motion/react";
 import { useState } from "react";
 import { Menu } from "@/components/ui/menu";
+import { DATE_LOCALE } from "@/lib/date-locale";
 import { spring } from "@/lib/motion";
 import { Assignee, type Arrival } from "./assignee";
 import { STATUS_LABEL, STATUSES } from "./status";
 
-const shortDate = new Intl.DateTimeFormat("en-GB", {
+const shortDate = new Intl.DateTimeFormat(DATE_LOCALE, {
   day: "numeric",
   month: "short",
   timeZone: "UTC",

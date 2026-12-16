@@ -74,7 +74,7 @@ describe("members page", () => {
     expect(
       await screen.findByRole("heading", { level: 1, name: "Members of Night owls" }),
     ).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Back to Night owls" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Board" })).toHaveAttribute(
       "href",
       `/teams/${TEAM_ID}`,
     );
@@ -90,7 +90,7 @@ describe("members page", () => {
 
     expect(await screen.findByText(ada.email)).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1, name: "Members" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Back to teams" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "All teams" })).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 

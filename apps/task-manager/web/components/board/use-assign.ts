@@ -95,6 +95,11 @@ export function useAssign({ send, isOpen, report, clearNotice, announce, onNotMe
   return {
     assign,
     outcomes,
+    /** Someone else handed this task over: show it arriving, as for one made here. */
+    receive: useCallback(
+      (taskId: string, userId: string) => setHandoff({ taskId, userId, key: ++count.current }),
+      [],
+    ),
     /** A closed sheet's messages are old news. */
     forget: useCallback((taskId: string) => tell(taskId, {}), [tell]),
     handoff,

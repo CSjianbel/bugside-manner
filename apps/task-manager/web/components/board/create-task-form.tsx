@@ -39,7 +39,7 @@ export function CreateTaskForm({ teamId, onStart, onCreated }: CreateTaskFormPro
         errors={fieldErrors}
       />
       <Button type="submit" pending={pending} className="self-start">
-        Add task
+        {pending ? "Adding task" : "Add task"}
       </Button>
     </form>
   );
