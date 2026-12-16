@@ -6,6 +6,7 @@ import Link from "next/link";
 import { MotionConfig } from "motion/react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { NotificationBell } from "@/components/notifications/notification-bell";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/ui/logo";
@@ -75,6 +76,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </Link>
             {me.status === "ready" && (
               <div className="flex items-center gap-2">
+                <NotificationBell />
                 <UserMenu user={me.data} loggingOut={loggingOut} onLogOut={logOut} />
               </div>
             )}

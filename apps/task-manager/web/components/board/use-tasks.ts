@@ -50,6 +50,25 @@ export function useTasks(teamId: string) {
   );
 
   /**
+   * Takes a fresh copy of a task already listed, unless ours is newer. An equal
+   * `updatedAt` is taken too: a save moves it on but copies only its own field,
+   * so the others can still be behind.
+   */
+  const refresh = useCallback(
+    (task: ApiTaskResponse) =>
+      update((list) => ({
+        items: list.items.map((item) =>
+          item.id === task.id &&
+          task.teamId === teamId &&
+          Date.parse(task.updatedAt) >= Date.parse(item.updatedAt)
+            ? task
+            : item,
+        ),
+      })),
+    [update, teamId],
+  );
+
+  /**
    * Changes one field. A refused change is undone here, and then either
    * rejects or, if a newer save of the field has started since, resolves
    * "superseded": that one will say how it went.
@@ -119,6 +138,7 @@ export function useTasks(teamId: string) {
     reload: resource.reload,
     tasks,
     adopt,
+    refresh,
     save,
     assign,
   };

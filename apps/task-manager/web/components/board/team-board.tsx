@@ -5,7 +5,7 @@ import { LoaderCircle } from "lucide-react";
 import { AnimatePresence, LayoutGroup } from "motion/react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useMe } from "@/components/shell/me-context";
 import { useTeamName } from "@/components/teams/use-team-name";
 import { Alert } from "@/components/ui/alert";
@@ -13,8 +13,9 @@ import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { ApiError } from "@/lib/api/client";
 import { describeError } from "@/lib/api/describe-error";
-import { loadMembers } from "@/lib/api/tasks";
+import { loadMembers, loadTask } from "@/lib/api/tasks";
 import { useResource } from "@/lib/hooks/use-resource";
+import { onTaskChanged } from "@/lib/session/task-events";
 import { BoardColumn } from "./board-column";
 import { CreateTaskForm } from "./create-task-form";
 import { STATUS_LABEL, STATUSES } from "./status";
@@ -32,10 +33,10 @@ export function TeamBoard({ teamId }: { teamId: string }) {
   const me = useMe();
   const name = useTeamName(teamId);
   const list = useTasks(teamId);
-  const { tasks, adopt, save } = list;
+  const { tasks, adopt, refresh, save } = list;
   const members = useResource(useCallback(() => loadMembers(teamId), [teamId]));
   const taskId = useSearchParams().get("task");
-  const url = useTaskUrl();
+  const url = useTaskUrl(taskId);
   const focus = useCardFocus();
 
   const [mineOnly, setMineOnly] = useState(false);
@@ -62,6 +63,28 @@ export function TeamBoard({ teamId }: { teamId: string }) {
       ),
   });
   const { forget, arrived, handoff } = assignment;
+
+  /** The list as it is now, for effects that mustn't re-run when it changes. */
+  const listed = useRef(tasks);
+  useEffect(() => {
+    listed.current = tasks;
+  });
+
+  /** Fetches a listed task again. One we don't have is `MissingTask`'s to fetch. */
+  const recheck = useCallback(
+    (id: string) => {
+      if (!listed.current?.some((task) => task.id === id)) return;
+      loadTask(id).then(refresh, () => {}); // The copy we have stays.
+    },
+    [refresh],
+  );
+
+  // The board's copy may be old by the time a task is opened.
+  useEffect(() => {
+    if (taskId) recheck(taskId);
+  }, [taskId, recheck]);
+
+  useEffect(() => onTaskChanged(recheck), [recheck]);
 
   const attach = useCallback<DraftOptions["attach"]>(
     (taskId, receive) => {

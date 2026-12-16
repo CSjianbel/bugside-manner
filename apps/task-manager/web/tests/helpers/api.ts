@@ -62,6 +62,14 @@ export function deferred() {
   return { promise, resolve };
 }
 
+/**
+ * Requests every signed-in screen makes in the background (the header bell), so
+ * that tests about something else need not list them. A test's own routes win.
+ */
+const BACKGROUND: Record<string, Handler> = {
+  "GET /api/notifications": () => json(200, { items: [], unreadCount: 0 }),
+};
+
 export function fakeGateway(routes: Record<string, Handler>) {
   const calls: Call[] = [];
   const fetchMock = vi.fn(async (input: string | URL, init: RequestInit = {}) => {
@@ -73,7 +81,8 @@ export function fakeGateway(routes: Record<string, Handler>) {
       body: typeof init.body === "string" ? JSON.parse(init.body) : init.body,
     };
     calls.push(call);
-    const handler = routes[`${call.method} ${call.url.pathname}`];
+    const route = `${call.method} ${call.url.pathname}`;
+    const handler = routes[route] ?? BACKGROUND[route];
     if (!handler) throw new Error(`Unexpected request: ${call.method} ${call.url.href}`);
     return handler(call);
   });

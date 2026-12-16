@@ -44,11 +44,13 @@ interface ApiFetchOptions<T> {
   method?: string;
   body?: unknown;
   schema?: z.ZodType<T>;
+  /** Aborting counts as not reaching the server. */
+  signal?: AbortSignal;
 }
 
 export async function apiFetch<T = unknown>(
   path: string,
-  { method = "GET", body, schema }: ApiFetchOptions<T> = {},
+  { method = "GET", body, schema, signal }: ApiFetchOptions<T> = {},
 ): Promise<T> {
   const baseUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
   const hasBody = body !== undefined;
@@ -61,6 +63,7 @@ export async function apiFetch<T = unknown>(
       credentials: "include",
       headers: hasBody ? { "content-type": "application/json" } : undefined,
       body: hasBody ? JSON.stringify(body) : undefined,
+      signal,
     });
     text = await response.text();
   } catch {
