@@ -23,6 +23,7 @@ export const step = (text: string) => ({ at: STARTED, text });
 export const report = {
   summary: "Ada can't see a task she created.",
   cause: "The list stops at 50 tasks.",
+  evidence: [{ file: "src/list.ts", line: 12, finding: "Only 50 rows are read." }],
   nextSteps: ["Raise the limit", "Tell Ada the task is safe"],
 };
 

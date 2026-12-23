@@ -21,13 +21,42 @@ export type Ticket = z.infer<typeof CreateCaseBody>;
 export const Step = z.object({ at: z.iso.datetime(), text: z.string() });
 export type Step = z.infer<typeof Step>;
 
-/** Grows into the full report of docs/plan.md section 8 in later tickets. */
+/** A place in the app's source that supports the cause. */
+export const CodeReference = z.object({
+  file: z.string().min(1).describe("Path from the source folder, exactly as the tools show it."),
+  line: z.number().int().min(1),
+  finding: z.string().min(1).describe("What this line shows, in one sentence."),
+});
+export type CodeReference = z.infer<typeof CodeReference>;
+
+/**
+ * Also the schema the agent must fill in, so the descriptions are for it.
+ * Grows into the full report of docs/plan.md section 8 in later tickets.
+ */
 export const Report = z.object({
-  summary: z.string().min(1),
-  cause: z.string().min(1),
-  nextSteps: z.array(z.string().min(1)),
+  summary: z
+    .string()
+    .min(1)
+    .describe("What is going on, in two or three plain sentences without technical terms."),
+  cause: z
+    .string()
+    .min(1)
+    .describe("The most likely cause and how sure you are. Say so if you could not find it."),
+  evidence: z
+    .array(CodeReference)
+    .describe("Lines you read that support the cause. Empty if there are none."),
+  nextSteps: z.array(z.string().min(1)).describe("What the engineer should do, in order."),
 });
 export type Report = z.infer<typeof Report>;
+
+/** What a run used. The cost is the Agent SDK's own estimate, not a bill. */
+export const Usage = z.object({
+  costUsd: z.number(),
+  turns: z.number().int(),
+  inputTokens: z.number().int(),
+  outputTokens: z.number().int(),
+});
+export type Usage = z.infer<typeof Usage>;
 
 export const CaseRecord = z.object({
   id: z.uuid(),
@@ -39,6 +68,8 @@ export const CaseRecord = z.object({
   finishedAt: z.iso.datetime().optional(),
   /** What went wrong, when `status` is "failed". */
   error: z.string().optional(),
+  /** Missing if the run was stopped before the agent could report it. */
+  usage: Usage.optional(),
 });
 export type CaseRecord = z.infer<typeof CaseRecord>;
 

@@ -1,0 +1,109 @@
+import { readFile } from "node:fs/promises";
+import { dirname, resolve } from "node:path";
+import { parseDocument } from "yaml";
+import { z } from "zod";
+import { isInFolder, openSourceFiles, type SourceFiles } from "./source-files.js";
+
+const text = z.string("is missing or isn't text").trim().min(1, "is empty");
+
+/** An exclusion that can't match would quietly expose what it was meant to hide. */
+const Exclusion = text
+  .transform((path) => path.replace(/\/$/, ""))
+  .refine(
+    (path) =>
+      !path.includes("*") && path.split("/").every((part) => !["", ".", ".."].includes(part)),
+    "must be a name, or a path from the source folder, without wildcards",
+  );
+
+const Service = z.strictObject({
+  name: text,
+  /** Where its code is, from the source folder. */
+  folder: text,
+  description: text,
+  /** Names of the services it sends requests to. */
+  calls: z.array(text).default([]),
+});
+
+const ConfigFile = z.strictObject({
+  name: text,
+  description: text,
+  /** The only folder the agent can read, from the config file. */
+  source: text,
+  exclude: z.array(Exclusion).default([]),
+  services: z.array(Service, "is missing or isn't a list").min(1, "needs at least one service"),
+  /** Files worth reading first, from the source folder. */
+  docs: z.array(text).default([]),
+});
+
+/** What the triage tool knows about the app it investigates. */
+export type AppConfig = Omit<z.infer<typeof ConfigFile>, "source" | "exclude"> & {
+  files: SourceFiles;
+};
+
+type Problem = { path: PropertyKey[]; message: string };
+
+/** Reads and checks a `triage.config.yaml`. Throws an error that names every bad field. */
+export async function loadAppConfig(path: string): Promise<AppConfig> {
+  const parsed = ConfigFile.safeParse(await readYaml(path));
+  if (!parsed.success) throw invalid(path, parsed.error.issues);
+  const { source, exclude, ...app } = parsed.data;
+
+  const folder = resolve(dirname(path), source);
+  let files: SourceFiles;
+  let listed: string[];
+  try {
+    files = await openSourceFiles(folder, exclude);
+    listed = await files.list();
+  } catch {
+    throw invalid(path, [{ path: ["source"], message: `can't read a folder at ${folder}` }]);
+  }
+  const problems = findBrokenReferences(app, listed);
+  if (problems.length > 0) throw invalid(path, problems);
+  return { ...app, files };
+}
+
+async function readYaml(path: string): Promise<unknown> {
+  const yaml = await readFile(path, "utf8").catch((err: Error) => {
+    throw new Error(`Could not read the app config ${path}: ${err.message}`);
+  });
+  const document = parseDocument(yaml);
+  const error = document.errors[0];
+  if (error) throw new Error(`${path} is not valid YAML: ${error.message}`);
+  return document.toJS() ?? {};
+}
+
+/** Checks the fields that point at a file, a folder or another service. */
+function findBrokenReferences(
+  { services, docs }: Pick<AppConfig, "services" | "docs">,
+  files: string[],
+): Problem[] {
+  const names = services.map((service) => service.name);
+  const problems: Problem[] = [];
+  services.forEach(({ folder, calls }, i) => {
+    if (!files.some((file) => isInFolder(file, folder))) {
+      const message = `there are no readable files in "${folder}" in the source folder`;
+      problems.push({ path: ["services", i, "folder"], message });
+    }
+    calls.forEach((name, j) => {
+      if (names.includes(name)) return;
+      problems.push({
+        path: ["services", i, "calls", j],
+        message: `no service is named "${name}"`,
+      });
+    });
+  });
+  docs.forEach((doc, i) => {
+    if (files.includes(doc)) return;
+    const message = `there is no readable file "${doc}" in the source folder`;
+    problems.push({ path: ["docs", i], message });
+  });
+  return problems;
+}
+
+function invalid(path: string, problems: Problem[]): Error {
+  const lines = problems.map(({ path: field, message }) =>
+    // An unknown field is reported on its parent, and the message names it.
+    field.length > 0 ? `- ${z.core.toDotPath(field)}: ${message}` : `- ${message}`,
+  );
+  return new Error(`${path} is not valid:\n${lines.join("\n")}`);
+}
