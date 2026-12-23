@@ -36,6 +36,9 @@ export const SESSION_COOKIE = "session";
 /** Cookie and JWT lifetime: 7 days. */
 export const SESSION_MAX_AGE_SECONDS = 7 * 24 * 60 * 60;
 
+/** Request header with the version of the web app that is running in the browser. */
+export const APP_VERSION_HEADER = "x-app-version";
+
 // Auth ----------------------------------------------------------------------
 
 export const ApiRegisterBody = RegisterBody;

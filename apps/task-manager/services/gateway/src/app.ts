@@ -1,5 +1,6 @@
 import express, { type Express } from "express";
 import {
+  APP_VERSION_HEADER,
   errorHandler,
   healthRoutes,
   notFoundHandler,
@@ -8,6 +9,7 @@ import {
   type ServiceClient,
 } from "@task-manager/shared";
 import { requireSession } from "./auth-middleware.js";
+import { clientSignals } from "./client-signals.js";
 import { handleRequestErrors } from "./request-errors.js";
 import { authRoutes, logoutRoute } from "./routes/auth.js";
 import { meRoutes } from "./routes/me.js";
@@ -43,15 +45,20 @@ export function createApp(deps: AppDeps): Express {
   const app = express();
   const session = requireSession(jwtSecret, log);
   app.disable("x-powered-by");
-  app.use(requestContext(log, { trustUserIdHeader: false }));
+  app.use(requestContext(log, { trustUserIdHeader: false, logFields: clientSignals }));
 
   // CORS for the web app. Credentials are allowed because login uses a cookie.
   app.use((req, res, next) => {
     if (req.header("origin") === webOrigin) {
       res.setHeader("access-control-allow-origin", webOrigin);
       res.setHeader("access-control-allow-credentials", "true");
-      res.setHeader("access-control-allow-headers", "content-type, x-request-id");
+      res.setHeader(
+        "access-control-allow-headers",
+        `content-type, x-request-id, ${APP_VERSION_HEADER}`,
+      );
       res.setHeader("access-control-allow-methods", "GET, POST, PATCH, DELETE, OPTIONS");
+      // The version header makes every request need a preflight, so let browsers reuse one.
+      res.setHeader("access-control-max-age", "600");
       res.setHeader("access-control-expose-headers", "x-request-id");
       res.setHeader("vary", "origin");
     }

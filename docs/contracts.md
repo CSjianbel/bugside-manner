@@ -25,10 +25,13 @@ Schema names: `<Verb><Thing>Body` for request bodies, `<Thing>Query` / `<Thing>P
 
 ### Headers
 
-| Header         | Set by                                                      | Meaning                                                                                                                    |
-| -------------- | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `x-request-id` | gateway (keeps a valid incoming one: `[A-Za-z0-9_-]{8,64}`) | Forwarded to every service by `createServiceClient`, echoed on every response, in every log line, stored on notifications. |
-| `x-user-id`    | gateway, after verifying the JWT                            | The caller. Internal services trust it. The gateway ignores any `x-user-id` the browser sends.                             |
+| Header          | Set by                                                      | Meaning                                                                                                                    |
+| --------------- | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `x-request-id`  | gateway (keeps a valid incoming one: `[A-Za-z0-9_-]{8,64}`) | Forwarded to every service by `createServiceClient`, echoed on every response, in every log line, stored on notifications. |
+| `x-user-id`     | gateway, after verifying the JWT                            | The caller. Internal services trust it. The gateway ignores any `x-user-id` the browser sends.                             |
+| `x-app-version` | web app, on every request                                   | The web app version running in the browser. Only logged by the gateway, never trusted or forwarded.                        |
+
+The gateway's request log line also has `appVersion` (from `x-app-version`, at most 64 characters) and `userAgent` (at most 256). Email addresses inside them are replaced with `***`. A missing value is left out, and an odd one never fails the request.
 
 ### Auth rules (internal services)
 
@@ -39,7 +42,7 @@ The gateway has its own rule: **session** means a valid `session` cookie (JWT, H
 
 ### CORS (gateway)
 
-The web app calls the gateway cross-origin with `credentials: "include"`. For requests whose `Origin` equals `WEB_ORIGIN` (`http://localhost:3000` locally) the gateway sends `Access-Control-Allow-Origin` with that exact origin (never `*`), `Access-Control-Allow-Credentials: true`, `Access-Control-Allow-Headers: content-type, x-request-id`, `Access-Control-Allow-Methods: GET, POST, PATCH, DELETE, OPTIONS`, `Access-Control-Expose-Headers: x-request-id` and `Vary: origin`. Preflight `OPTIONS` answers `204`. Other origins get no CORS headers. In Compose the gateway port is published on `127.0.0.1` only.
+The web app calls the gateway cross-origin with `credentials: "include"`. For requests whose `Origin` equals `WEB_ORIGIN` (`http://localhost:3000` locally) the gateway sends `Access-Control-Allow-Origin` with that exact origin (never `*`), `Access-Control-Allow-Credentials: true`, `Access-Control-Allow-Headers: content-type, x-request-id, x-app-version`, `Access-Control-Allow-Methods: GET, POST, PATCH, DELETE, OPTIONS`, `Access-Control-Expose-Headers: x-request-id`, `Access-Control-Max-Age: 600` and `Vary: origin`. Preflight `OPTIONS` answers `204`. Other origins get no CORS headers. In Compose the gateway port is published on `127.0.0.1` only.
 
 ### Error body
 
