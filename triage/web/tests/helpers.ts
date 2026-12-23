@@ -1,0 +1,86 @@
+/** A fake triage server: stubs `fetch` and `EventSource`. All data is made up. */
+import type { CaseView } from "@triage/server/contracts";
+import { act } from "@testing-library/react";
+import { vi } from "vitest";
+
+export const CASE_ID = "7d1f6f0e-2b4a-4c3e-9a51-0c6f1c2d3e4f";
+export const STARTED = "2026-12-23T09:30:00.000Z";
+
+export function caseView(changes: Partial<CaseView> = {}): CaseView {
+  return {
+    id: CASE_ID,
+    ticket: { message: "My task is gone.\nPlease help!" },
+    status: "running",
+    createdAt: STARTED,
+    startedAt: STARTED,
+    steps: [],
+    ...changes,
+  };
+}
+
+export const step = (text: string) => ({ at: STARTED, text });
+
+export const report = {
+  summary: "Ada can't see a task she created.",
+  cause: "The list stops at 50 tasks.",
+  nextSteps: ["Raise the limit", "Tell Ada the task is safe"],
+};
+
+export function json(status: number, body: unknown): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json" },
+  });
+}
+
+export const apiError = (status: number, message: string) =>
+  json(status, { error: { code: "TEST", message } });
+
+export function networkFailure(): never {
+  throw new TypeError("Failed to fetch");
+}
+
+type Handler = (body: unknown) => Response | Promise<Response>;
+
+/** Routes by "METHOD /path". Change `routes` during a test to change the answers. */
+export function fakeServer(routes: Record<string, Handler>) {
+  const calls: { route: string; body: unknown }[] = [];
+  vi.stubGlobal("fetch", async (input: string | URL, init: RequestInit = {}) => {
+    const route = `${init.method ?? "GET"} ${new URL(String(input)).pathname}`;
+    const body = typeof init.body === "string" ? (JSON.parse(init.body) as unknown) : undefined;
+    calls.push({ route, body });
+    const handler = routes[route];
+    if (!handler) throw new Error(`Unexpected request: ${route}`);
+    return handler(body);
+  });
+
+  const streams: FakeEventSource[] = [];
+  class FakeEventSource extends EventTarget {
+    static readonly CLOSED = 2;
+    readyState = 1;
+    constructor(readonly url: string) {
+      super();
+      streams.push(this);
+    }
+    close() {
+      this.readyState = 2;
+    }
+  }
+  vi.stubGlobal("EventSource", FakeEventSource);
+
+  const emit = (event: Event, readyState = 1) =>
+    act(() => {
+      const stream = streams.at(-1)!;
+      stream.readyState = readyState;
+      stream.dispatchEvent(event);
+    });
+  return {
+    calls,
+    routes,
+    streams,
+    send: (view: CaseView) => emit(new MessageEvent("message", { data: JSON.stringify(view) })),
+    /** The connection dropped; the browser is already trying again. */
+    drop: () => emit(new Event("error"), 0),
+    reconnect: () => emit(new Event("open")),
+  };
+}

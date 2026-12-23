@@ -2,3 +2,6 @@
 **/.next
 **/src/generated
 .git
+
+# Client messages saved by the triage tool.
+**/runs

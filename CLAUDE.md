@@ -56,6 +56,8 @@ npm run lint                # ESLint
 npm run format              # Prettier
 npm test                    # unit + service tests (no Docker needed)
 npm run dev                 # docker compose up --build (apps/task-manager)
+npm run dev:triage          # triage page :3500 and server :4500 (no Docker)
+npm run test:triage         # triage tests only
 npm run test:e2e            # end-to-end tests; needs the stack running
 npm run down                # stop the stack
 ```

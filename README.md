@@ -2,7 +2,7 @@
 
 A first line of support for any app. Paste a client's message, however vague, and an AI agent investigates the app without being able to change it. It reports the cause, the evidence, what to do next and, if data needs fixing, SQL for an engineer to review and run.
 
-The triage tool is **planned, not built yet**. This repository currently contains its first target, a team task manager. See [`docs/plan.md`](docs/plan.md) for the design.
+The triage tool is **being built**. Its page works from pasted message to report, but a script stands in for the agent, so nothing is investigated yet. Its first target, a team task manager, is complete. See [`docs/plan.md`](docs/plan.md) for the design.
 
 ## Demo app
 
@@ -28,6 +28,14 @@ npm run dev          # builds and starts the stack, then follows the logs
 - Web: http://localhost:3000
 - Gateway readiness: http://localhost:4000/ready
 
+## Run the triage page
+
+```bash
+npm run dev:triage   # needs no Docker; open http://localhost:3500
+```
+
+The page and its server (port 4500) listen on this computer only. Each case is saved in `triage/runs/<case-id>/`, which git ignores. Set `TRIAGE_RUNS_DIR` to save them elsewhere.
+
 ## Seed demo data
 
 ```bash
@@ -42,6 +50,7 @@ Log in at http://localhost:3000/login as `ada.seed@example.test` (also `ben.seed
 npm run prisma:generate   # once, so type checks and tests can see the Prisma clients
 npm test                  # unit and service tests
 npm run test:services     # shared + the four services only
+npm run test:triage       # the triage server and page only
 npm run test:e2e          # end-to-end tests against the running stack
 ```
 

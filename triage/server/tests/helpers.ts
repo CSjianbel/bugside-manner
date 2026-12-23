@@ -1,0 +1,81 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import type { Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { pino } from "pino";
+import request from "supertest";
+import { onTestFinished } from "vitest";
+import { createApp } from "../src/app.js";
+import { CaseView, type Report } from "../src/contracts.js";
+import type { Investigator } from "../src/investigator.js";
+
+export const WEB_ORIGIN = "http://localhost:3500";
+
+export const report: Report = {
+  summary: "Ada can't see a task she created.",
+  cause: "The list stops at 50 tasks.",
+  nextSteps: ["Raise the limit"],
+};
+
+/** An investigator that records one step and reports. */
+export const quickInvestigator: Investigator = async (_ticket, { step }) => {
+  await step("Read the message");
+  return report;
+};
+
+export function tempRunsDir(): string {
+  const dir = mkdtempSync(join(tmpdir(), "triage-runs-"));
+  onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
+  return dir;
+}
+
+export function testApp(options: { investigator?: Investigator; runsDir?: string } = {}) {
+  return createApp({
+    log: pino({ level: "silent" }),
+    investigator: options.investigator ?? quickInvestigator,
+    runsDir: options.runsDir ?? tempRunsDir(),
+    webOrigins: [WEB_ORIGIN],
+  });
+}
+
+type App = ReturnType<typeof testApp>;
+
+export async function openCase(app: App, body: object = { message: "My task is gone" }) {
+  const res = await request(app).post("/api/cases").send(body).expect(201);
+  return CaseView.parse(res.body);
+}
+
+export async function getCase(app: App, id: string) {
+  const res = await request(app).get(`/api/cases/${id}`).expect(200);
+  return CaseView.parse(res.body);
+}
+
+/** Polls until the case stops running. */
+export async function finishedCase(app: App, id: string): Promise<CaseView> {
+  for (let i = 0; i < 200; i++) {
+    const view = await getCase(app, id);
+    if (view.status !== "running") return view;
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+  throw new Error("The case never finished");
+}
+
+/** Lets a test decide when the investigator moves on. */
+export function gate() {
+  let open!: () => void;
+  const opened = new Promise<void>((resolve) => (open = resolve));
+  return { open, opened };
+}
+
+/** Listens on a real port, for tests that need a streaming response. */
+export async function listen(app: App): Promise<string> {
+  const server = await new Promise<Server>((resolve) => {
+    const s = app.listen(0, "127.0.0.1", () => resolve(s));
+  });
+  onTestFinished(() => {
+    server.closeAllConnections();
+    server.close();
+  });
+  return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+}

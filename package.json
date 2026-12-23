@@ -9,10 +9,13 @@
     "apps/task-manager/shared",
     "apps/task-manager/services/*",
     "apps/task-manager/web",
-    "apps/task-manager/e2e"
+    "apps/task-manager/e2e",
+    "triage/server",
+    "triage/web"
   ],
   "scripts": {
     "dev": "docker compose -f apps/task-manager/docker-compose.yml up --build",
+    "dev:triage": "npm run dev -w @triage/server & npm run dev -w @triage/web & wait",
     "down": "docker compose -f apps/task-manager/docker-compose.yml down",
     "prisma:generate": "npm run prisma:generate --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
@@ -22,6 +25,7 @@
     "test": "npm run test --workspaces --if-present",
     "test:e2e": "npm run test:e2e -w @task-manager/e2e",
     "test:services": "npm run test -w @task-manager/shared -w @task-manager/gateway -w @task-manager/users -w @task-manager/tasks -w @task-manager/notify",
+    "test:triage": "npm run test -w @triage/server -w @triage/web",
     "seed": "npm run seed -w @task-manager/e2e"
   },
   "devDependencies": {

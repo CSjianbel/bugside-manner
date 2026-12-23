@@ -31,8 +31,8 @@ apps/task-manager/
   docker-compose.triage.yml (planned) publishes MySQL on loopback for the triage tool
   triage.config.yaml        (planned) describes this app to the triage tool
 triage/
-  server/                   (planned) Express: cases, the agent, its tools, report checks
-  web/                      (planned) Next.js: ticket form, case page, inbox
+  server/                   Express: cases and live updates; (planned) the agent, its tools, report checks
+  web/                      Next.js: ticket form, case page; (planned) inbox
 build-swarm/                scripts and briefs of the swarm that built the demo app
 docs/
 .scratch/support-triage/    spec and tickets
@@ -302,6 +302,8 @@ The triage tool is built from the tickets in `.scratch/support-triage/issues/`, 
 - **One agent, not a swarm, for triage.** In an investigation each finding decides the next step, so splitting it into roles adds hand-offs without adding value. The build swarm was different: five parts could be built in parallel against fixed contracts.
 - **The triage tool suggests, people act.** It has no way to run a fix, so a wrong answer costs reading time, not data.
 - **The app is described in config** (`triage.config.yaml`), so the tool can run on another app without code changes.
+- **Live updates use server-sent events, and each event is the whole case.** Updates only go one way, so WebSockets would add nothing. A page that reconnects or refreshes gets the full state in one event, so there is no missed-event logic. The cost is resending earlier steps, which is small for one case.
+- **The triage server accepts only its own page.** It has no login, so it listens on loopback and checks two headers: `Origin` stops other websites, and `Host` stops a hostile domain that resolves to this computer (DNS rebinding).
 - **One read-only login across all schemas, for triage only.** Services still can't read each other's data. Support work needs the whole picture, so the tool gets a separate login that can't write.
 
 ## 11. Decisions made

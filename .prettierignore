@@ -4,3 +4,5 @@ node_modules
 package-lock.json
 apps/task-manager/web/tsconfig.json
 apps/task-manager/web/AGENTS.md
+triage/web/tsconfig.json
+triage/web/AGENTS.md
