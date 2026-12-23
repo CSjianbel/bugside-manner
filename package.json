@@ -10,6 +10,7 @@
     "apps/task-manager/services/*",
     "apps/task-manager/web",
     "apps/task-manager/e2e",
+    "apps/task-manager/testing",
     "triage/server",
     "triage/web"
   ],
@@ -22,9 +23,10 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "npm run test --workspaces --if-present",
+    "with-test-db": "node --import tsx apps/task-manager/testing/src/with-test-db.ts",
+    "test": "npm run with-test-db -- npm run test --workspaces --if-present",
     "test:e2e": "npm run test:e2e -w @task-manager/e2e",
-    "test:services": "npm run test -w @task-manager/shared -w @task-manager/gateway -w @task-manager/users -w @task-manager/tasks -w @task-manager/notify",
+    "test:services": "npm run with-test-db -- npm run test -w @task-manager/shared -w @task-manager/gateway -w @task-manager/users -w @task-manager/tasks -w @task-manager/notify",
     "test:triage": "npm run test -w @triage/server -w @triage/web",
     "seed": "npm run seed -w @task-manager/e2e"
   },

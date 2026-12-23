@@ -12,7 +12,7 @@ You are QA on one team of the task-manager build swarm. You have two modes; your
 
 Write tests for the slice **from the contract** (`docs/contracts.md`, `apps/task-manager/shared/src/contracts/`), not from any existing implementation. Tests must describe what was _asked for_.
 
-- Services: Vitest + Supertest against `createApp(deps)`. Stub other services by passing fake `ServiceClient`s; never call real ones. Database tests run against the test DB on 127.0.0.1:3307 (already configured in `vitest.config.ts`); clean the tables your tests touch in `beforeEach`.
+- Services: Vitest + Supertest against `createApp(deps)`. Stub other services by passing fake `ServiceClient`s; never call real ones. Database tests run against a throwaway test DB (see "Commands" in `CLAUDE.md`); clean the tables your tests touch in `beforeEach`.
 - Web: Vitest + Testing Library (jsdom) for components and behavior: what a user sees and can do, not implementation details.
 - Cover: the happy path, validation errors (400), auth/permission failures (401/403/404), not-found, and the edge cases the contract implies (duplicates, empty lists, an assignee outside the team, someone else's data).
 - Use made-up data only.

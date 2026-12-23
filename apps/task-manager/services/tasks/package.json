@@ -8,7 +8,7 @@
     "start": "tsx src/index.ts",
     "prisma:generate": "prisma generate",
     "migrate:deploy": "prisma migrate deploy",
-    "migrate:dev": "prisma migrate dev",
+    "migrate:dev": "node --import tsx ../../testing/src/with-test-db.ts prisma migrate dev",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run"
   },

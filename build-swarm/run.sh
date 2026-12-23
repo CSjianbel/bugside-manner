@@ -2,11 +2,11 @@
 # Launches the build swarm: one headless Claude Code team lead per team, each in
 # its own git worktree and branch, in parallel. See docs/build-swarm.md.
 #
-#   build-swarm/run.sh                 # all teams
-#   build-swarm/run.sh users tasks     # some teams
+#   npm run with-test-db -- build-swarm/run.sh                 # all teams
+#   npm run with-test-db -- build-swarm/run.sh users tasks     # some teams
 #
-# Requirements: clean git tree on main, the test DB running
-#   docker compose -f apps/task-manager/docker-compose.yml --profile test up -d --wait mysql-test
+# Requirements: clean git tree on main. The leads can't run Docker, so they
+# share the test DB that with-test-db starts here.
 set -euo pipefail
 
 # Model and effort for team leads (subagents set theirs in .claude/agents/).
@@ -33,9 +33,9 @@ if [ -n "$(git status --porcelain)" ]; then
   echo "Commit or stash your changes first: worktrees branch from HEAD." >&2
   exit 1
 fi
-if ! (exec 3<>/dev/tcp/127.0.0.1/3307) 2>/dev/null; then
-  echo "Test DB not reachable on 127.0.0.1:3307. Start it:" >&2
-  echo "  docker compose -f apps/task-manager/docker-compose.yml --profile test up -d --wait mysql-test" >&2
+if [ -z "${TEST_DB_PORT:-}" ]; then
+  echo "The teams need a test DB. Run this script through with-test-db:" >&2
+  echo "  npm run with-test-db -- build-swarm/run.sh $*" >&2
   exit 1
 fi
 

@@ -55,7 +55,7 @@ Split the brief into 3–6 small vertical slices, in dependency order. Each slic
 These are enforced by your permissions, not just by this prompt:
 
 - You can edit only `{{SCOPE}}` and the mailbox.
-- You can't install packages, push, merge, or run Docker. The test database on 127.0.0.1:3307 is already running.
+- You can't install packages, push, merge, or run Docker. The test database is already running, and `TEST_DB_HOST` and `TEST_DB_PORT` point to it. For one workspace, run `npm test -w …`, not the root `npm test`, which starts its own database with Docker.
 - Never plant bugs or write anything describing bugs. Write the best code you can.
 
 Start now. Work through every slice to the end, then write your report.

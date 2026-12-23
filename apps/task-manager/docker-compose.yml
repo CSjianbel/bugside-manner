@@ -1,35 +1,12 @@
 # Task manager: local development stack.
 #
 #   docker compose up --build                 # start everything
-#   docker compose --profile test up -d mysql-test   # also start the test database
 #
 # Only `web` (3000) and `gateway` (4000) publish ports to the host.
-# Everything else is reachable only on the Compose network.
-# One exception: the throwaway `mysql-test` (test profile only) listens on
-# 127.0.0.1:3307 so tests run from the host can reach it. It holds no real data.
+# Everything else is reachable only on the Compose network. Tests don't use this
+# stack's database: `npm run with-test-db` starts a throwaway one for each run.
 
 name: task-manager
-
-x-db-passwords: &db-passwords
-  USERS_DB_PASSWORD: ${USERS_DB_PASSWORD:-users_dev_pw}
-  TASKS_DB_PASSWORD: ${TASKS_DB_PASSWORD:-tasks_dev_pw}
-  NOTIFY_DB_PASSWORD: ${NOTIFY_DB_PASSWORD:-notify_dev_pw}
-
-x-mysql: &mysql
-  image: mysql:8.4
-  environment:
-    <<: *db-passwords
-    MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root_dev_pw}
-  volumes:
-    - ./db/init:/docker-entrypoint-initdb.d:ro
-  healthcheck:
-    # TCP ping on 127.0.0.1, not the socket: during first-run init the server
-    # runs without networking, so this only passes once init has finished.
-    test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
-    interval: 5s
-    timeout: 3s
-    retries: 30
-    start_period: 30s
 
 x-node: &node
   build:
@@ -62,20 +39,23 @@ x-start-db-service: &start-db-service sh -c "npm run prisma:generate && npm run 
 
 services:
   mysql:
-    <<: *mysql
+    image: mysql:8.4 # with-test-db reads this, so tests run on the same version
+    environment:
+      USERS_DB_PASSWORD: ${USERS_DB_PASSWORD:-users_dev_pw}
+      TASKS_DB_PASSWORD: ${TASKS_DB_PASSWORD:-tasks_dev_pw}
+      NOTIFY_DB_PASSWORD: ${NOTIFY_DB_PASSWORD:-notify_dev_pw}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root_dev_pw}
     volumes:
       - ./db/init:/docker-entrypoint-initdb.d:ro
       - mysql-data:/var/lib/mysql
-
-  # Throwaway database for integration tests.
-  # Data lives in memory and is gone when the container stops.
-  mysql-test:
-    <<: *mysql
-    profiles: [test]
-    ports:
-      - "127.0.0.1:3307:3306"
-    tmpfs:
-      - /var/lib/mysql
+    healthcheck:
+      # TCP ping on 127.0.0.1, not the socket: during first-run init the server
+      # runs without networking, so this only passes once init has finished.
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 30s
 
   users:
     <<: *node

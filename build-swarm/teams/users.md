@@ -26,4 +26,4 @@
 
 - Identity comes from the `x-user-id` header, which the gateway sets. Internal endpoints that need a caller must return 401 without it.
 - Packages already installed: `bcryptjs`, `jose`, `zod`. Don't install anything else; file a request instead.
-- Service integration tests run against the test DB on 127.0.0.1:3307, which is already configured.
+- Service integration tests run against the test DB, which is already configured.
