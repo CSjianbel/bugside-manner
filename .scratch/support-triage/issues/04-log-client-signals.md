@@ -4,15 +4,15 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Test at:** S1, S2 (agreed in the spec)
 
 **Read first:** `.scratch/support-triage/spec.md` and `CLAUDE.md`
 
-- [ ] The web app sends its version with every request; the gateway logs it with the browser's user agent
-- [ ] Both values are length-limited, and a missing or odd value never fails a request
-- [ ] Failed logins log a reason, and the user ID when the account exists
-- [ ] The login response is unchanged, so it still doesn't reveal which emails exist
-- [ ] No emails, passwords or cookies appear in logs
-- [ ] Typecheck, lint and the full test suite pass
+- [x] The web app sends its version with every request; the gateway logs it with the browser's user agent
+- [x] Both values are length-limited, and a missing or odd value never fails a request
+- [x] Failed logins log a reason, and the user ID when the account exists
+- [x] The login response is unchanged, so it still doesn't reveal which emails exist
+- [x] No emails, passwords or cookies appear in logs
+- [x] Typecheck, lint and the full test suite pass

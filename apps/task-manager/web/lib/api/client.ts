@@ -4,6 +4,7 @@
  * an `ApiError` whose message is safe to show.
  */
 import {
+  APP_VERSION_HEADER,
   ErrorResponse,
   ValidationErrorDetails,
   type ErrorCode,
@@ -57,6 +58,11 @@ export async function apiFetch<T = unknown>(
 ): Promise<T> {
   const baseUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
   const hasBody = body !== undefined;
+  // Logged by the gateway, so support can tell when a browser runs an old version.
+  const headers: Record<string, string> = {
+    [APP_VERSION_HEADER]: process.env.NEXT_PUBLIC_APP_VERSION ?? "unknown",
+  };
+  if (hasBody) headers["content-type"] = "application/json";
 
   let response: Response;
   let text: string;
@@ -64,7 +70,7 @@ export async function apiFetch<T = unknown>(
     response = await fetch(`${baseUrl}${path}`, {
       method,
       credentials: "include",
-      headers: hasBody ? { "content-type": "application/json" } : undefined,
+      headers,
       body: hasBody ? JSON.stringify(body) : undefined,
       signal,
     });

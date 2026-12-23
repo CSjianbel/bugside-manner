@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { ErrorRequestHandler, RequestHandler } from "express";
+import type { ErrorRequestHandler, Request, RequestHandler } from "express";
 import type { Logger } from "pino";
 import { HttpError, ServiceCallError, type ErrorBody } from "./errors.js";
 import {
@@ -18,6 +18,8 @@ export type RequestContextOptions = {
    * browser and would let anyone pretend to be anyone.
    */
   trustUserIdHeader: boolean;
+  /** Extra fields for the request log line. */
+  logFields?: (req: Request) => Record<string, unknown>;
 };
 
 /**
@@ -41,6 +43,7 @@ export function requestContext(log: Logger, options: RequestContextOptions): Req
           path: req.originalUrl.split("?")[0],
           status: res.statusCode,
           durationMs: Math.round(durationMs * 10) / 10,
+          ...options.logFields?.(req),
         };
         if (res.statusCode >= 500) log.error(fields, "request");
         else if (res.statusCode >= 400) log.warn(fields, "request");

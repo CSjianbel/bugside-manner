@@ -53,6 +53,18 @@ describe("apiFetch requests", () => {
     expect(gateway.calls[0]!.url.href).toBe("http://gateway.example.test:9999/api/me");
   });
 
+  it.each([
+    ["a read", "GET", undefined],
+    ["a change", "POST", { name: "Harbour crew" }],
+  ])("sends the app version with %s", async (_label, method, body) => {
+    vi.stubEnv("NEXT_PUBLIC_APP_VERSION", "1.4.2");
+    const gateway = fakeGateway({ [`${method} /api/teams`]: () => noContent() });
+
+    await apiFetch("/api/teams", { method, body });
+
+    expect(gateway.calls[0]!.headers.get("x-app-version")).toBe("1.4.2");
+  });
+
   it("sends a body as JSON with a JSON content type", async () => {
     const gateway = fakeGateway({ "POST /api/teams": () => noContent() });
 

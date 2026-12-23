@@ -51,7 +51,9 @@ export function authRoutes({ log, prisma, jwtSecret }: AuthRouteDeps): Router {
 
     const valid = await verifyPassword(password, user?.passwordHash);
     if (!user || !valid) {
-      log.warn("login failed");
+      // For support only: the response must not reveal which emails exist.
+      if (user) log.warn({ userId: user.id, reason: "wrong password" }, "login failed");
+      else log.warn({ reason: "unknown email" }, "login failed");
       throw new HttpError(401, "INVALID_CREDENTIALS", "Email or password is incorrect");
     }
 
