@@ -38,6 +38,10 @@ export function createCaseRunner({ log, investigator, store }: CaseRunnerDeps) {
         await store.appendStep(id, step);
         update(live, { ...live.view, steps: [...live.view.steps, step] });
       },
+      usage(usage) {
+        // Saved with the rest of the case when the run ends.
+        live.view = { ...live.view, usage };
+      },
     });
     const report = Report.safeParse(result);
     if (!report.success) throw new Error("The investigation ended without a usable report.");

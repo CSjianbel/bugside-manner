@@ -1,0 +1,233 @@
+import { query } from "@anthropic-ai/claude-agent-sdk";
+import { join } from "node:path";
+import { pino } from "pino";
+import { describe, expect, it } from "vitest";
+import { createAgentInvestigator, type AgentOptions } from "../src/agent-investigator.js";
+import { openSourceFiles } from "../src/source-files.js";
+import { fakeModel } from "./fake-model.js";
+import { finishedCase, openCase, report, tempDir, testApp, writeFiles } from "./helpers.js";
+
+const REPORT = { calls: [{ name: "StructuredOutput", input: report }] };
+const LOOK = { calls: [{ name: "mcp__triage__app_overview", input: {} }] };
+
+/**
+ * Runs one case through the server with the real Agent SDK and a fake model.
+ * The engineer's home folder and the app both hold files that must not be loaded.
+ */
+async function runCase(
+  answer: Parameters<typeof fakeModel>[0],
+  { message = "My order is gone", ...options }: Partial<AgentOptions> & { message?: string } = {},
+) {
+  const dir = tempDir();
+  const files = {
+    "home/.claude/CLAUDE.md": "ENGINEERS-OWN-RULES",
+    "home/.claude/settings.json":
+      '{ "outputStyle": "Explanatory", "env": { "FROM_SETTINGS": "1" } }',
+    "home/.claude/skills/own/SKILL.md": "---\nname: own\ndescription: ENGINEERS-OWN-SKILL\n---\n",
+    "app/CLAUDE.md": "APPS-OWN-RULES",
+    "app/.claude/settings.json": '{ "permissions": { "allow": ["Bash"] } }',
+    "app/shop/orders.ts": "export const LIMIT = 10;\n",
+    "app/shop/wide.ts": `${`// ${"x".repeat(490)}\n`.repeat(300)}`,
+    "private.txt": "PRIVATE-FILE",
+  };
+  writeFiles(dir, files);
+  const model = await fakeModel(answer);
+  const app = testApp({
+    investigator: createAgentInvestigator({
+      app: {
+        name: "Bookshop",
+        description: "Sells books online.",
+        services: [{ name: "shop", folder: "shop", description: "Takes orders.", calls: [] }],
+        docs: [],
+        files: await openSourceFiles(join(dir, "app")),
+      },
+      log: pino({ level: "silent" }),
+      env: {
+        PATH: process.env.PATH,
+        HOME: join(dir, "home"),
+        ANTHROPIC_API_KEY: "made-up-key",
+        ANTHROPIC_BASE_URL: model.url,
+        CLAUDE_CODE_MAX_RETRIES: "0",
+      },
+      ...options,
+    }),
+  });
+  const { id } = await openCase(app, { message: message.replace("$DIR", dir) });
+  const finished = await finishedCase(app, id);
+  return { ...finished, requests: model.requests, sent: model.requests.join("\n") };
+}
+
+describe("an investigation", () => {
+  it("lets the agent read the code, shows each step and ends with its report", async () => {
+    const answers = [
+      LOOK,
+      { calls: [{ name: "mcp__triage__search_code", input: { text: "limit" } }] },
+      { calls: [{ name: "mcp__triage__read_file", input: { file: "shop/orders.ts" } }] },
+      REPORT,
+    ];
+    const view = await runCase((n) => answers[n - 1]);
+
+    expect(view.error).toBeUndefined();
+    expect(view.report).toEqual(report);
+    expect(view.steps.map((s) => s.text)).toEqual([
+      "Looked at how the app is built",
+      'Searched the code for "limit": 1 match',
+      "Read shop/orders.ts",
+      "Wrote the report",
+    ]);
+    expect(view.requests[0]).toContain("My order is gone");
+    expect(view.requests[3]).toContain("1: export const LIMIT = 10;");
+  });
+
+  it("tells the agent and the engineer when a file is refused, and carries on", async () => {
+    const answers = [
+      { calls: [{ name: "mcp__triage__read_file", input: { file: "../private.txt" } }] },
+      REPORT,
+    ];
+    const view = await runCase((n) => answers[n - 1]);
+
+    expect(view.status).toBe("done");
+    expect(view.steps[0]!.text).toContain('"../private.txt" can\'t be read');
+    expect(view.requests[1]).toContain("can't be read");
+    expect(view.sent).not.toContain("PRIVATE-FILE");
+  });
+
+  it.each([
+    ["read_file", { file: "shop/wide.ts" }, "2: // xxx"],
+    ["search_code", { text: "xxx" }, "wide.ts:2: // xxx"],
+  ])(
+    "gives the agent the start of a large result from %s, not a stub",
+    async (name, input, seen) => {
+      // The SDK swaps a result that is too large for a file the agent can't open.
+      const large = { calls: [{ name: `mcp__triage__${name}`, input }] };
+      const view = await runCase((n) => (n === 1 ? large : REPORT));
+
+      expect(view.requests[1]).toContain(seen);
+      expect(view.requests[1]!.split("// xxx").length).toBeGreaterThan(40);
+      expect(view.requests[1]).toMatch(/\[Only|lines 1 to/);
+      expect(view.requests[1]).not.toContain("tool-results");
+    },
+  );
+
+  it("records what the run used", async () => {
+    const view = await runCase((n) => (n === 1 ? LOOK : REPORT));
+
+    expect(view.usage).toMatchObject({ inputTokens: 200, outputTokens: 100 });
+    expect(view.usage!.costUsd).toBeGreaterThan(0);
+  });
+});
+
+describe("what the agent is given", () => {
+  it("has only our tools", async () => {
+    const view = await runCase(() => REPORT);
+
+    const { tools } = JSON.parse(view.requests[0]!) as { tools: { name: string }[] };
+    expect(tools.map((tool) => tool.name).sort()).toEqual([
+      "DeferredToolPlaceholder", // The SDK's own; it does nothing.
+      "StructuredOutput", // The SDK's way to return the report.
+      "mcp__triage__app_overview",
+      "mcp__triage__read_file",
+      "mcp__triage__search_code",
+    ]);
+  });
+
+  it("doesn't get the engineer's or the app's Claude settings and CLAUDE.md files", async () => {
+    const view = await runCase((n) => (n === 1 ? LOOK : REPORT));
+
+    expect(view.status).toBe("done");
+    expect(view.sent).not.toContain("ENGINEERS-OWN");
+    expect(view.sent).not.toContain("APPS-OWN");
+    expect(view.sent).not.toContain("Explanatory");
+  });
+
+  it("doesn't open a file because a ticket mentions it", async () => {
+    // Claude Code normally replaces "@/some/file" in a prompt with the file's content.
+    const view = await runCase(() => REPORT, { message: "See @$DIR/private.txt please" });
+
+    expect(view.sent).toContain("private.txt");
+    expect(view.sent).not.toContain("PRIVATE-FILE");
+  });
+
+  it("doesn't run a ticket that looks like a command", async () => {
+    const view = await runCase(() => REPORT, { message: "/clear" });
+
+    expect(view.status).toBe("done");
+    expect(view.requests[0]).toContain("/clear");
+  });
+
+  it("stops before anything runs if the session has a tool it shouldn't", async () => {
+    const view = await runCase(() => REPORT, {
+      query: (params) => query({ ...params, options: { ...params.options, tools: ["Bash"] } }),
+    });
+
+    expect(view.status).toBe("failed");
+    expect(view.error).toContain("unexpected tools: Bash");
+    expect(view.steps).toEqual([]);
+    expect(view.report).toBeUndefined();
+  });
+});
+
+describe("limits", () => {
+  const limits = { turns: 40, usd: 2, minutes: 10 };
+
+  it("stops at the turn limit", async () => {
+    const view = await runCase(() => LOOK, { limits: { ...limits, turns: 2 } });
+
+    expect(view).toMatchObject({ status: "failed" });
+    expect(view.error).toContain("limit of 2 turns");
+    expect(view.usage).toBeDefined();
+  });
+
+  it("stops at the spend limit", async () => {
+    const view = await runCase(() => ({ ...LOOK, inputTokens: 1_000_000 }), {
+      limits: { ...limits, usd: 1 },
+    });
+
+    expect(view.status).toBe("failed");
+    expect(view.error).toContain("limit of $1");
+    expect(view.usage!.costUsd).toBeGreaterThan(1);
+  });
+
+  it("stops at the time limit, and still records what was used", async () => {
+    // One answer, then silence.
+    const view = await runCase((n) => (n === 1 ? LOOK : undefined), {
+      limits: { ...limits, minutes: 0.02 },
+    });
+
+    expect(view.status).toBe("failed");
+    expect(view.error).toContain("limit of 0.02 minutes");
+    expect(view.usage).toMatchObject({ inputTokens: 100, outputTokens: 50 });
+  });
+});
+
+describe("an investigation that can't finish", () => {
+  it("fails when the agent never writes a report in the right shape", async () => {
+    const half = { calls: [{ name: "StructuredOutput", input: { summary: "Half a report" } }] };
+    const view = await runCase(() => half);
+
+    expect(view.status).toBe("failed");
+    expect(view.error).toContain("report in the expected shape");
+    expect(view.report).toBeUndefined();
+  });
+
+  it("fails when the agent stops without a report", async () => {
+    const view = await runCase(() => ({ text: "I give up." }));
+
+    expect(view.status).toBe("failed");
+    expect(view.error).toMatch(/report/);
+  });
+
+  it("says how to sign in when Claude refuses the key", async () => {
+    const view = await runCase(() => ({ status: 401 }));
+
+    expect(view.status).toBe("failed");
+    expect(view.error).toContain("ANTHROPIC_API_KEY");
+  });
+
+  it("passes on any other error from Claude", async () => {
+    const view = await runCase(() => ({ status: 400 }));
+
+    expect(view.status).toBe("failed");
+    expect(view.error).toContain("made-up failure");
+  });
+});

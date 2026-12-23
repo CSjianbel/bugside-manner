@@ -58,6 +58,8 @@ describe("watching a case", () => {
     expect(screen.getByRole("heading", { name: "Report" })).toBeInTheDocument();
     expect(screen.getByText(report.summary)).toBeInTheDocument();
     expect(screen.getByText(report.cause)).toBeInTheDocument();
+    expect(screen.getByText("src/list.ts:12")).toBeInTheDocument();
+    expect(screen.getByText("Only 50 rows are read.")).toBeInTheDocument();
     expect(screen.getByText("Tell Ada the task is safe")).toBeInTheDocument();
     expect(server.streams[0]!.readyState).toBe(2);
   });

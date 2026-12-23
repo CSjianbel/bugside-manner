@@ -29,9 +29,9 @@ apps/task-manager/
   e2e/                      end-to-end tests and the seed script
   docker-compose.yml
   docker-compose.triage.yml (planned) publishes MySQL on loopback for the triage tool
-  triage.config.yaml        (planned) describes this app to the triage tool
+  triage.config.yaml        describes this app to the triage tool
 triage/
-  server/                   Express: cases and live updates; (planned) the agent, its tools, report checks
+  server/                   Express: cases, live updates, the agent and its code tools; (planned) more tools, report checks
   web/                      Next.js: ticket form, case page; (planned) inbox
 build-swarm/                scripts and briefs of the swarm that built the demo app
 docs/
@@ -227,7 +227,7 @@ If the notify call fails, the assignment is still saved. The failure is logged a
 - **Service integration** (Vitest and Supertest): each service runs against `mysql-test`. Calls to other services are stubbed at the HTTP client, so each service is tested alone.
 - **Contract smoke** (Vitest): one test runs the full stack through the gateway (register, create team, create task, assign, check notification). It runs against the Compose stack.
 - **Web**: a few component tests (Vitest and Testing Library) for the forms. This stays light because the web app has no logic.
-- **Triage**: the server's HTTP API with a scripted investigator, the page with a stubbed API and, once built, each agent tool called directly. `npm test` never calls a model.
+- **Triage**: the server's HTTP API with a scripted investigator, the page with a stubbed API, and each agent tool called directly. The agent itself runs on the real Agent SDK against a fake model API. `npm test` never calls a model.
 
 Root scripts: `npm test`, `npm run test:services`, `npm run test:triage` and `npm run test:e2e`.
 
@@ -267,11 +267,13 @@ triage/server :4500 ── one agent ── read-only tools ──► app source
 
 ### Limits, enforced outside the prompt
 
-- **No built-in tools.** The Agent SDK runs with `tools: []`, only our tools allowed, `permissionMode: "dontAsk"` and `settingSources: []`. The server checks the tool list the session reports at start and aborts if anything extra appears.
-- **Files:** reads are locked to the app's source folder (real paths checked). `.env` files are refused.
+- **No built-in tools.** The Agent SDK runs with `tools: []`, only our tools allowed, `permissionMode: "dontAsk"` and `settingSources: []`. The server checks the tool list the session reports at start and aborts if it differs from ours plus `StructuredOutput`, which the SDK adds to return the report.
+- **Nothing from the engineer's computer.** `settingSources: []` skips settings and `CLAUDE.md` files, but not claude.ai connectors or auto memory, so those are switched off separately. `verbatimPrompts: true` matters most: without it, a ticket that contains `@/some/file` puts that file in the prompt, even with no tools. Tests run the real SDK against a fake model API to prove all of this except the memory and connector switches.
+- **Files:** the agent can only open a path that walking the source folder found. The walk skips links, `.env` files and exclusions, so `..` and absolute paths never match anything.
+- **Result size:** each tool result stays under 30,000 characters and says when it was cut. The SDK would swap a larger one for a preview and a file the agent can't open.
 - **Database:** a `SELECT`-only login that can't read password hashes, plus a time limit and a row cap.
 - **Untrusted text:** tickets, log lines and database values are data, never instructions.
-- **Spend:** turn, dollar and time caps per case.
+- **Spend:** turn, dollar and time caps per run. What a run used is saved, also when it hits a cap.
 
 ### App config
 
@@ -306,6 +308,8 @@ The triage tool is built from the tickets in `.scratch/support-triage/issues/`, 
 - **Request ID in `AsyncLocalStorage`** instead of passing it by hand. Passing it through the shared client means one forgotten argument can't break tracing.
 - **Deleting a task is a soft delete, and there is deliberately no restore button.** The row records who deleted it and when, so support can trace an accidental delete and restore exactly the right rows. Restoring is a support task, reviewed by a person. The cost is that every query has to leave deleted rows out, so all access to a single task goes through two shared functions, one to load and one to change it, and both skip deleted rows. The delete itself is one SQL statement with the same check, because Prisma would also move `updatedAt`.
 - **Triage limits enforced outside the prompt**, through the tool list, the database login and path checks. A prompt is a request; a missing permission is a guarantee.
+- **File access is a list, not a path check.** Resolving a path and checking where it ends up is easy to get wrong (links, `..`, letter case). Comparing it with the files a walk found is one rule. The cost is a walk per call, which takes milliseconds here.
+- **Code search is literal text, not patterns.** A slow pattern would block the whole server, including the timer that stops the run.
 - **One agent, not a swarm, for triage.** In an investigation each finding decides the next step, so splitting it into roles adds hand-offs without adding value. The build swarm was different: five parts could be built in parallel against fixed contracts.
 - **The triage tool suggests, people act.** It has no way to run a fix, so a wrong answer costs reading time, not data.
 - **The app is described in config** (`triage.config.yaml`), so the tool can run on another app without code changes.

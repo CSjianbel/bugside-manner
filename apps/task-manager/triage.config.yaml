@@ -1,0 +1,40 @@
+# Describes this app to the support triage tool in triage/.
+# Paths under `services` and `docs` start from the `source` folder.
+
+name: Task manager
+description: >-
+  A web app where teams keep a shared board of tasks. People register, create a team, add members by
+  email, create and assign tasks, move them between to do, in progress and done, and get a
+  notification when a task is assigned to them.
+
+# The only folder the triage agent can read. `.env` files, `.git` and `node_modules` are always skipped.
+source: .
+exclude:
+  - .next
+  - coverage
+  - generated # Prisma clients
+
+services:
+  - name: web
+    folder: web
+    description: Next.js pages in the browser. No business logic; every call goes to the gateway.
+    calls: [gateway]
+  - name: gateway
+    folder: services/gateway
+    description: >-
+      The only public API. Checks the session cookie, gives each request an ID and forwards it.
+    calls: [users, tasks, notify]
+  - name: users
+    folder: services/users
+    description: Accounts, login, teams and team members. Owns the users_db schema.
+  - name: tasks
+    folder: services/tasks
+    description: Tasks and who they are assigned to. Owns the tasks_db schema.
+    calls: [users, notify]
+  - name: notify
+    folder: services/notify
+    description: Notifications for people. Owns the notify_db schema.
+
+docs:
+  - shared/src/contracts/gateway.ts
+  - shared/src/contracts/tasks.ts

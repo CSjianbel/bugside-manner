@@ -1,8 +1,10 @@
-import type { Report, Ticket } from "./contracts.js";
+import type { Report, Ticket, Usage } from "./contracts.js";
 
 export type Run = {
   /** Records one step. It is saved and shown live; await it to keep steps in order. */
   step(text: string): Promise<void>;
+  /** Records what the run used. Call it even if the run is about to fail. */
+  usage(usage: Usage): void;
 };
 
 /**

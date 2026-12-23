@@ -15,7 +15,7 @@
   ],
   "scripts": {
     "dev": "docker compose -f apps/task-manager/docker-compose.yml up --build",
-    "dev:triage": "npm run dev -w @triage/server & npm run dev -w @triage/web & wait",
+    "dev:triage": "TRIAGE_CONFIG=\"${TRIAGE_CONFIG:-$PWD/apps/task-manager/triage.config.yaml}\" npm run dev -w @triage/server & npm run dev -w @triage/web & wait",
     "down": "docker compose -f apps/task-manager/docker-compose.yml down",
     "prisma:generate": "npm run prisma:generate --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",

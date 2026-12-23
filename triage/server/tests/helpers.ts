@@ -1,8 +1,8 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { pino } from "pino";
 import request from "supertest";
 import { onTestFinished } from "vitest";
@@ -15,6 +15,7 @@ export const WEB_ORIGIN = "http://localhost:3500";
 export const report: Report = {
   summary: "Ada can't see a task she created.",
   cause: "The list stops at 50 tasks.",
+  evidence: [{ file: "src/list.ts", line: 12, finding: "Only 50 rows are read." }],
   nextSteps: ["Raise the limit"],
 };
 
@@ -24,10 +25,21 @@ export const quickInvestigator: Investigator = async (_ticket, { step }) => {
   return report;
 };
 
-export function tempRunsDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "triage-runs-"));
+/** An empty folder, removed when the test ends. */
+export function tempDir(): string {
+  const dir = mkdtempSync(join(tmpdir(), "triage-test-"));
   onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
   return dir;
+}
+
+export const tempRunsDir = tempDir;
+
+/** Writes files, by their path from `dir`, and the folders they need. */
+export function writeFiles(dir: string, files: Record<string, string>) {
+  for (const [path, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(dir, path)), { recursive: true });
+    writeFileSync(join(dir, path), text);
+  }
 }
 
 export function testApp(options: { investigator?: Investigator; runsDir?: string } = {}) {
@@ -51,9 +63,10 @@ export async function getCase(app: App, id: string) {
   return CaseView.parse(res.body);
 }
 
-/** Polls until the case stops running. */
+/** Polls until the case stops running. The Claude process gets two seconds to exit after a stop. */
 export async function finishedCase(app: App, id: string): Promise<CaseView> {
-  for (let i = 0; i < 200; i++) {
+  const deadline = Date.now() + 4_500;
+  while (Date.now() < deadline) {
     const view = await getCase(app, id);
     if (view.status !== "running") return view;
     await new Promise((resolve) => setTimeout(resolve, 5));

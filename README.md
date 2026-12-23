@@ -2,7 +2,7 @@
 
 A first line of support for any app. Paste a client's message, however vague, and an AI agent investigates the app without being able to change it. It reports the cause, the evidence, what to do next and, if data needs fixing, SQL for an engineer to review and run.
 
-The triage tool is **being built**. Its page works from pasted message to report, but a script stands in for the agent, so nothing is investigated yet. Its first target, a team task manager, is up and running. See [`docs/plan.md`](docs/plan.md) for the design.
+The triage tool is **being built**. So far the agent investigates by reading the app's source code; the database, logs and health checks come next. Its first target, a team task manager, is up and running. See [`docs/plan.md`](docs/plan.md) for the design.
 
 ## Demo app
 
@@ -30,11 +30,21 @@ npm run dev          # builds and starts the stack, then follows the logs
 
 ## Run the triage page
 
+First, sign in to Claude. Create an API key in the [Claude Console](https://platform.claude.com/) and set it in the terminal you start the server from:
+
 ```bash
+export ANTHROPIC_API_KEY=your-api-key
 npm run dev:triage   # needs no Docker; open http://localhost:3500
 ```
 
+- **Each case costs money.** A run stops at 40 turns, about $2 or 10 minutes, whichever comes first. What it used is saved with the case.
+- The Agent SDK doesn't read `.env` files, so the key has to be in the environment.
+- Without a key, the SDK uses your Claude Code login if you have one. Anthropic doesn't allow a product to offer claude.ai login to other people, so use a key for anything beyond your own computer.
+- Bedrock, Vertex and Foundry also work. See the [Agent SDK quickstart](https://code.claude.com/docs/en/agent-sdk/quickstart) (checked 2026-12-23).
+
 The page and its server (port 4500) listen on this computer only. Each case is saved in `triage/runs/<case-id>/`, which git ignores.
+
+The app to investigate is described by a config file, [`apps/task-manager/triage.config.yaml`](apps/task-manager/triage.config.yaml) by default. To use another one, set `TRIAGE_CONFIG` to its full path. The agent can only read the `source` folder named there.
 
 ## Seed demo data
 

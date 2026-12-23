@@ -142,6 +142,18 @@ function ReportDetails({ report }: { report: Report }) {
       <Row title="Cause">
         <p>{report.cause}</p>
       </Row>
+      {report.evidence.length > 0 && (
+        <Row title="Evidence">
+          <ul className="space-y-3">
+            {report.evidence.map(({ file, line, finding }, i) => (
+              <li key={i}>
+                <p>{finding}</p>
+                <p className="font-mono text-small break-all text-ink-soft">{`${file}:${line}`}</p>
+              </li>
+            ))}
+          </ul>
+        </Row>
+      )}
       {report.nextSteps.length > 0 && (
         <Row title="Next steps">
           <ul className="list-disc space-y-1.5 pl-5">
