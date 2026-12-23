@@ -50,7 +50,7 @@ An engineer pastes the message into a web page. One read-only agent investigates
 ## Implementation Decisions
 
 - **One agent**, model `claude-opus-5-6` at medium effort, through the Claude Agent SDK. No sub-agents.
-- **Agent SDK options** (checked in the docs on 2026-12-23): `tools: []` removes every built-in tool; `allowedTools` alone does not. Custom tools come from `createSdkMcpServer` and are named `mcp__<server>__<tool>`. `permissionMode: "dontAsk"` denies anything not pre-approved. `settingSources: []` skips settings on disk; whether it also skips the user-level `CLAUDE.md` is **not confirmed**, so test it. `outputFormat` with a JSON Schema (draft-07) gives `structured_output`. `maxTurns` and `maxBudgetUsd` limit a run, and the budget can be slightly passed. `resume` continues a session.
+- **Agent SDK options** (checked in the docs on 2026-12-23): `tools: []` removes every built-in tool; `allowedTools` alone does not. Custom tools come from `createSdkMcpServer` and are named `mcp__<server>__<tool>`. `permissionMode: "dontAsk"` denies anything not pre-approved. `settingSources: []` skips settings on disk and every `CLAUDE.md`, including the user-level one (tested in ticket 06). `verbatimPrompts: true` stops `@file` in a ticket from being opened. `outputFormat` with a JSON Schema (draft-07) gives `structured_output`. `maxTurns` and `maxBudgetUsd` limit a run, and the budget can be slightly passed. `resume` continues a session.
 - **The server aborts a run** if the session's reported tools differ from the expected list.
 - **Two workspaces**, `triage/server` (Express, port 4500) and `triage/web` (Next.js, port 3500), both on loopback.
 - **Cases are files** under a git-ignored `runs/` folder: case, steps and report. No extra database.
