@@ -6,19 +6,20 @@ import { isInFolder, openSourceFiles, type SourceFiles } from "./source-files.js
 
 const text = z.string("is missing or isn't text").trim().min(1, "is empty");
 
-/** An exclusion that can't match would quietly expose what it was meant to hide. */
-const Exclusion = text
-  .transform((path) => path.replace(/\/$/, ""))
-  .refine(
-    (path) =>
-      !path.includes("*") && path.split("/").every((part) => !["", ".", ".."].includes(part)),
-    "must be a name, or a path from the source folder, without wildcards",
-  );
+/** A name, or a path from the source folder. A slash at the end is fine. */
+const Path = text.transform((value) => value.replace(/(?<=.)\/$/, ""));
+
+/** Refuses what could never match, because it would quietly expose what it was meant to hide. */
+const Exclusion = Path.refine(
+  (value) =>
+    !/[*?{}]/.test(value) && value.split("/").every((part) => !["", ".", ".."].includes(part)),
+  "must be a name, or a path from the source folder, without wildcards",
+);
 
 const Service = z.strictObject({
   name: text,
   /** Where its code is, from the source folder. */
-  folder: text,
+  folder: Path,
   description: text,
   /** Names of the services it sends requests to. */
   calls: z.array(text).default([]),
@@ -54,8 +55,9 @@ export async function loadAppConfig(path: string): Promise<AppConfig> {
   try {
     files = await openSourceFiles(folder, exclude);
     listed = await files.list();
-  } catch {
-    throw invalid(path, [{ path: ["source"], message: `can't read a folder at ${folder}` }]);
+  } catch (err) {
+    const message = `can't read the folder ${folder}: ${(err as Error).message}`;
+    throw invalid(path, [{ path: ["source"], message }]);
   }
   const problems = findBrokenReferences(app, listed);
   if (problems.length > 0) throw invalid(path, problems);
@@ -79,16 +81,19 @@ function findBrokenReferences(
 ): Problem[] {
   const names = services.map((service) => service.name);
   const problems: Problem[] = [];
-  services.forEach(({ folder, calls }, i) => {
+  services.forEach(({ name, folder, calls }, i) => {
+    if (names.indexOf(name) !== i) {
+      problems.push({ path: ["services", i, "name"], message: `"${name}" is used twice` });
+    }
     if (!files.some((file) => isInFolder(file, folder))) {
       const message = `there are no readable files in "${folder}" in the source folder`;
       problems.push({ path: ["services", i, "folder"], message });
     }
-    calls.forEach((name, j) => {
-      if (names.includes(name)) return;
+    calls.forEach((called, j) => {
+      if (names.includes(called)) return;
       problems.push({
         path: ["services", i, "calls", j],
-        message: `no service is named "${name}"`,
+        message: `no service is named "${called}"`,
       });
     });
   });

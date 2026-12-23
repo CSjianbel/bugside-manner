@@ -4,7 +4,9 @@ import {
   tool as sdkTool,
   type Options,
   type SDKResultMessage,
+  type SDKUserMessage,
 } from "@anthropic-ai/claude-agent-sdk";
+import { once } from "node:events";
 import type { Logger } from "pino";
 import { z } from "zod";
 import type { AgentTool } from "./agent-tool.js";
@@ -27,9 +29,12 @@ export type AgentOptions = {
 };
 
 const DEFAULT_LIMITS: Limits = { turns: 40, usd: 2, minutes: 10 };
+/** How long an interrupted session gets to report what it used. */
+const INTERRUPT_MS = 5_000;
 const SERVER = "triage";
 /** Added by the SDK when a report schema is set. It only returns the report. */
 const REPORT_TOOL = "StructuredOutput";
+const NO_REPORT = "The agent stopped before writing a report.";
 const SIGN_IN_ERRORS = ["authentication_failed", "oauth_org_not_allowed"];
 const SIGN_IN_HELP =
   "Claude isn't signed in, or refused the key. Set ANTHROPIC_API_KEY where you start the triage server, then restart it. The README has the steps.";
@@ -81,15 +86,12 @@ export function createAgentInvestigator({
   return async (ticket, run) => {
     // Aborting ends the Claude process. The reason is what the engineer sees.
     const controller = new AbortController();
-    const timer = setTimeout(() => {
-      controller.abort(stopped(`limit of ${limits.minutes} minutes`));
-    }, limits.minutes * 60_000);
 
-    /** Runs a tool and shows it in the case. A refusal goes to the agent, which can try again. */
+    /** Runs a tool and shows it in the case. A failure goes to the agent, which can try again. */
     async function useTool(tool: AgentTool, input: unknown) {
       const result = await tool.run(input).then(
         (done) => ({ ...done, isError: false }),
-        (err: Error) => ({ text: err.message, step: `Refused: ${err.message}`, isError: true }),
+        (err: Error) => ({ text: err.message, step: `Failed: ${err.message}`, isError: true }),
       );
       // A case that can't record its steps must fail, not carry on unseen.
       await run.step(result.step).catch((err: unknown) => controller.abort(err));
@@ -106,9 +108,11 @@ export function createAgentInvestigator({
       ),
     });
 
+    let timeUp: Error | undefined;
+    let timer: NodeJS.Timeout | undefined;
     try {
       const session = query({
-        prompt: describeTicket(ticket),
+        prompt: onePrompt(describeTicket(ticket), controller.signal),
         options: {
           ...fixedOptions,
           mcpServers: { [SERVER]: server },
@@ -116,6 +120,13 @@ export function createAgentInvestigator({
           stderr: (output) => log.warn({ output }, "output from the Claude process"),
         },
       });
+      timer = setTimeout(() => {
+        timeUp = stopped(`limit of ${limits.minutes} minutes`);
+        // Interrupting makes the session report what it used. If it doesn't answer, end it.
+        session.interrupt().catch(() => {});
+        timer = setTimeout(() => controller.abort(timeUp), INTERRUPT_MS);
+      }, limits.minutes * 60_000);
+
       let signInFailed = false;
       for await (const message of session) {
         if (message.type === "system" && message.subtype === "init") {
@@ -130,13 +141,14 @@ export function createAgentInvestigator({
             turns: message.num_turns,
             ...countTokens(message),
           });
+          if (timeUp) throw timeUp;
           if (signInFailed) throw new Error(SIGN_IN_HELP);
           const report = readReport(message, limits);
           await run.step("Wrote the report");
           return report;
         }
       }
-      throw new Error("The agent stopped before writing a report.");
+      throw new Error(NO_REPORT);
     } catch (err) {
       throw controller.signal.aborted ? controller.signal.reason : err;
     } finally {
@@ -144,6 +156,12 @@ export function createAgentInvestigator({
       controller.abort();
     }
   };
+}
+
+/** Sends one message and keeps the input open until the run ends: only then can it be interrupted. */
+async function* onePrompt(text: string, ended: AbortSignal): AsyncGenerator<SDKUserMessage> {
+  yield { type: "user", message: { role: "user", content: text }, parent_tool_use_id: null };
+  if (!ended.aborted) await once(ended, "abort");
 }
 
 const stopped = (limit: string) =>
@@ -176,7 +194,7 @@ function readReport(result: SDKResultMessage, limits: Limits): Report {
       if (result.is_error) throw new Error(`Claude returned an error: ${result.result}`);
       const report = Report.safeParse(result.structured_output);
       if (report.success) return report.data;
-      throw new Error("The agent stopped before writing a report.");
+      throw new Error(NO_REPORT);
     }
     case "error_max_turns":
       throw stopped(`limit of ${limits.turns} turns`);

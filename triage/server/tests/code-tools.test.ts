@@ -1,9 +1,9 @@
-import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { symlinkSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { createCodeTools } from "../src/code-tools.js";
 import { openSourceFiles } from "../src/source-files.js";
-import { tempDir } from "./helpers.js";
+import { tempDir, writeFiles } from "./helpers.js";
 
 const SECRET = "hunter2";
 
@@ -11,21 +11,19 @@ const SECRET = "hunter2";
 async function bookshop(files: Record<string, string> = {}) {
   const outside = tempDir();
   const root = join(outside, "bookshop");
-  const all = {
+  writeFiles(root, {
     "shop/src/orders.ts": "import { stock } from './stock';\n\nexport const LIMIT = 10;\n",
     "shop/src/stock.ts": "export const stock = 3;\n",
     "readme.md": "# Bookshop\n",
     ".env": SECRET,
     "shop/.env.local": SECRET,
+    "prod.env": SECRET,
+    "prod.env.local": SECRET,
     "generated/client.ts": SECRET,
     "node_modules/pkg/index.js": SECRET,
     "../outside.txt": SECRET,
     ...files,
-  };
-  for (const [path, text] of Object.entries(all)) {
-    mkdirSync(dirname(join(root, path)), { recursive: true });
-    writeFileSync(join(root, path), text);
-  }
+  });
   symlinkSync(join(outside, "outside.txt"), join(root, "link.txt"));
   symlinkSync(outside, join(root, "linked-folder"));
   symlinkSync(join(root, ".env"), join(root, "settings.txt"));
@@ -109,6 +107,18 @@ describe("read_file", () => {
     expect(end.step).toBe("Read long.ts from line 990");
   });
 
+  it("stops early when the lines are long, and says where", async () => {
+    const line = "y".repeat(400);
+    const { call } = await bookshop({ "wide.ts": `${line}\n`.repeat(300) });
+
+    const { text } = await call("read_file", { file: "wide.ts" });
+
+    expect(text.length).toBeLessThan(35_000);
+    const last = Number(/lines 1 to (\d+) of 300/.exec(text)![1]);
+    expect(text).toContain(`\n${last}: yyy`);
+    expect(text).not.toContain(`\n${last + 1}: `);
+  });
+
   it("cuts very long lines and says so", async () => {
     const { call } = await bookshop({ "min.js": "x".repeat(500_000) });
 
@@ -126,7 +136,9 @@ describe("read_file", () => {
     ["a link to a .env file inside", "settings.txt"],
     ["a .env file", ".env"],
     ["a .env file in capitals", ".ENV"],
-    ["a named .env file", "shop/.env.local"],
+    ["a .env file for one setup", "shop/.env.local"],
+    ["a named .env file", "prod.env"],
+    ["a named .env file for one setup", "prod.env.local"],
     ["an excluded file", "generated/client.ts"],
     ["an excluded file reached sideways", "shop/../generated/client.ts"],
     ["a dependency", "node_modules/pkg/index.js"],

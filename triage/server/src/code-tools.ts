@@ -8,6 +8,11 @@ const MAX_LISTED = 400;
 const MAX_LINES = 400;
 const MAX_MATCHES = 100;
 const MAX_LINE_LENGTH = 500;
+/**
+ * For one result. The Agent SDK swaps anything over 50,000 characters for a
+ * preview and a file the agent can't open, and also has a limit in tokens.
+ */
+const MAX_RESULT_LENGTH = 30_000;
 
 const folderInput = z
   .string()
@@ -55,10 +60,11 @@ export function createCodeTools(app: AppConfig): AgentTool[] {
           });
         }
         const count = `${matches.length} ${matches.length === 1 ? "match" : "matches"}`;
-        const output = matches.length === 0 ? ["No matches."] : matches.slice(0, MAX_MATCHES);
-        if (matches.length > MAX_MATCHES) {
+        const shown = takeFitting(matches, MAX_MATCHES);
+        const output = matches.length === 0 ? ["No matches."] : [...shown];
+        if (matches.length > shown.length) {
           output.push(
-            `[Only the first ${MAX_MATCHES} of ${count}. Search for something narrower.]`,
+            `[Only the first ${shown.length} of ${count}. Search for something narrower.]`,
           );
         }
         if (notSearched.length > 0) {
@@ -90,22 +96,30 @@ export function createCodeTools(app: AppConfig): AgentTool[] {
 
         const lines = content.replace(/\n$/, "").split("\n");
         if (fromLine > lines.length) throw new Error(`"${file}" has only ${lines.length} lines.`);
-        const shown = lines.slice(fromLine - 1, fromLine - 1 + MAX_LINES);
+        const numbered = lines.map((line, i) => `${i + 1}: ${cut(line)}`);
+        const shown = takeFitting(numbered.slice(fromLine - 1), MAX_LINES);
         const last = fromLine + shown.length - 1;
         const range =
           shown.length === lines.length
             ? `all ${lines.length} lines`
             : `lines ${fromLine} to ${last} of ${lines.length}`;
         return {
-          text: [
-            `${file}, ${range}`,
-            ...shown.map((line, i) => `${fromLine + i}: ${cut(line)}`),
-          ].join("\n"),
+          text: [`${file}, ${range}`, ...shown].join("\n"),
           step: fromLine > 1 ? `Read ${file} from line ${fromLine}` : `Read ${file}`,
         };
       },
     }),
   ];
+}
+
+/** The first lines that fit in one result, at most `max` of them. */
+function takeFitting(lines: string[], max: number): string[] {
+  let length = 0;
+  const end = lines.findIndex((line, i) => {
+    length += line.length + 1;
+    return i >= max || length > MAX_RESULT_LENGTH;
+  });
+  return end === -1 ? lines : lines.slice(0, end);
 }
 
 const cut = (line: string) =>
@@ -127,16 +141,17 @@ function describeApp({ name, description, services, docs }: AppConfig): string {
 
 /** Every file, or a count for each folder if that would be too long to be useful. */
 function listOrCount(files: string[]): string[] {
-  if (files.length <= MAX_LISTED) return files;
+  if (takeFitting(files, MAX_LISTED).length === files.length) return files;
   const counts = new Map<string, number>();
   for (const file of files) {
     const folder = posix.dirname(file);
     counts.set(folder, (counts.get(folder) ?? 0) + 1);
   }
   const folders = [...counts].map(([folder, count]) => `${folder}/ (${count} files)`);
-  const more = folders.length - MAX_LISTED;
+  const shown = takeFitting(folders, MAX_LISTED);
+  const more = folders.length - shown.length;
   return [
-    ...folders.slice(0, MAX_LISTED),
+    ...shown,
     ...(more > 0 ? [`[${more} more folders not shown.]`] : []),
     "[Too many files to list. Ask for one folder, or search for text.]",
   ];

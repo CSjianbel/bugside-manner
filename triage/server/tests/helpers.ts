@@ -1,8 +1,8 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { pino } from "pino";
 import request from "supertest";
 import { onTestFinished } from "vitest";
@@ -33,6 +33,14 @@ export function tempDir(): string {
 }
 
 export const tempRunsDir = tempDir;
+
+/** Writes files, by their path from `dir`, and the folders they need. */
+export function writeFiles(dir: string, files: Record<string, string>) {
+  for (const [path, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(dir, path)), { recursive: true });
+    writeFileSync(join(dir, path), text);
+  }
+}
 
 export function testApp(options: { investigator?: Investigator; runsDir?: string } = {}) {
   return createApp({

@@ -1,12 +1,11 @@
 import { query } from "@anthropic-ai/claude-agent-sdk";
-import { mkdirSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { pino } from "pino";
 import { describe, expect, it } from "vitest";
 import { createAgentInvestigator, type AgentOptions } from "../src/agent-investigator.js";
 import { openSourceFiles } from "../src/source-files.js";
 import { fakeModel } from "./fake-model.js";
-import { finishedCase, openCase, report, tempDir, testApp } from "./helpers.js";
+import { finishedCase, openCase, report, tempDir, testApp, writeFiles } from "./helpers.js";
 
 const REPORT = { calls: [{ name: "StructuredOutput", input: report }] };
 const LOOK = { calls: [{ name: "mcp__triage__app_overview", input: {} }] };
@@ -28,12 +27,10 @@ async function runCase(
     "app/CLAUDE.md": "APPS-OWN-RULES",
     "app/.claude/settings.json": '{ "permissions": { "allow": ["Bash"] } }',
     "app/shop/orders.ts": "export const LIMIT = 10;\n",
+    "app/shop/wide.ts": `${`// ${"x".repeat(490)}\n`.repeat(300)}`,
     "private.txt": "PRIVATE-FILE",
   };
-  for (const [path, text] of Object.entries(files)) {
-    mkdirSync(dirname(join(dir, path)), { recursive: true });
-    writeFileSync(join(dir, path), text);
-  }
+  writeFiles(dir, files);
   const model = await fakeModel(answer);
   const app = testApp({
     investigator: createAgentInvestigator({
@@ -95,6 +92,23 @@ describe("an investigation", () => {
     expect(view.sent).not.toContain("PRIVATE-FILE");
   });
 
+  it.each([
+    ["read_file", { file: "shop/wide.ts" }, "2: // xxx"],
+    ["search_code", { text: "xxx" }, "wide.ts:2: // xxx"],
+  ])(
+    "gives the agent the start of a large result from %s, not a stub",
+    async (name, input, seen) => {
+      // The SDK swaps a result that is too large for a file the agent can't open.
+      const large = { calls: [{ name: `mcp__triage__${name}`, input }] };
+      const view = await runCase((n) => (n === 1 ? large : REPORT));
+
+      expect(view.requests[1]).toContain(seen);
+      expect(view.requests[1]!.split("// xxx").length).toBeGreaterThan(40);
+      expect(view.requests[1]).toMatch(/\[Only|lines 1 to/);
+      expect(view.requests[1]).not.toContain("tool-results");
+    },
+  );
+
   it("records what the run used", async () => {
     const view = await runCase((n) => (n === 1 ? LOOK : REPORT));
 
@@ -108,14 +122,13 @@ describe("what the agent is given", () => {
     const view = await runCase(() => REPORT);
 
     const { tools } = JSON.parse(view.requests[0]!) as { tools: { name: string }[] };
-    expect(
-      tools
-        .map((tool) => tool.name)
-        .filter((name) => name.startsWith("mcp__"))
-        .sort(),
-    ).toEqual(["mcp__triage__app_overview", "mcp__triage__read_file", "mcp__triage__search_code"]);
-    expect(tools.map((tool) => tool.name)).not.toContain("Read");
-    expect(tools.map((tool) => tool.name)).not.toContain("Bash");
+    expect(tools.map((tool) => tool.name).sort()).toEqual([
+      "DeferredToolPlaceholder", // The SDK's own; it does nothing.
+      "StructuredOutput", // The SDK's way to return the report.
+      "mcp__triage__app_overview",
+      "mcp__triage__read_file",
+      "mcp__triage__search_code",
+    ]);
   });
 
   it("doesn't get the engineer's or the app's Claude settings and CLAUDE.md files", async () => {
@@ -175,11 +188,15 @@ describe("limits", () => {
     expect(view.usage!.costUsd).toBeGreaterThan(1);
   });
 
-  it("stops at the time limit", async () => {
-    const view = await runCase(() => undefined, { limits: { ...limits, minutes: 0.005 } });
+  it("stops at the time limit, and still records what was used", async () => {
+    // One answer, then silence.
+    const view = await runCase((n) => (n === 1 ? LOOK : undefined), {
+      limits: { ...limits, minutes: 0.02 },
+    });
 
     expect(view.status).toBe("failed");
-    expect(view.error).toContain("limit of 0.005 minutes");
+    expect(view.error).toContain("limit of 0.02 minutes");
+    expect(view.usage).toMatchObject({ inputTokens: 100, outputTokens: 50 });
   });
 });
 

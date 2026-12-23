@@ -77,6 +77,7 @@ describe("loading an app's config", () => {
       VALID.replace("[generated]", '["**/generated"]'),
       "exclude[0]:",
     ],
+    ["two services with one name", VALID.replace("name: stock", "name: shop"), "services[1].name:"],
     [
       "an exclusion that leaves the source",
       VALID.replace("[generated]", '["../generated"]'),
@@ -87,6 +88,15 @@ describe("loading an app's config", () => {
 
     await expect(loadAppConfig(path)).rejects.toThrow(field);
     await expect(loadAppConfig(path)).rejects.toThrow(path);
+  });
+
+  it("accepts a folder written with a slash at the end", async () => {
+    const yaml = VALID.replace("folder: stock", "folder: stock/").replace("[generated]", "[Shop/]");
+
+    // The exclusion hides shop/ whatever its case, so the fields that need it are named.
+    await expect(loadAppConfig(configFile(yaml))).rejects.toThrow(
+      /^(?![\s\S]*services\[1\])[\s\S]*services\[0\]\.folder/,
+    );
   });
 
   it("lists every problem at once", async () => {

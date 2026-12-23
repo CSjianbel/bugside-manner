@@ -221,7 +221,7 @@ If the notify call fails, the assignment is still saved. The failure is logged a
 - **Service integration** (Vitest and Supertest): each service runs against `mysql-test`. Calls to other services are stubbed at the HTTP client, so each service is tested alone.
 - **Contract smoke** (Vitest): one test runs the full stack through the gateway (register, create team, create task, assign, check notification). It runs against the Compose stack.
 - **Web**: a few component tests (Vitest and Testing Library) for the forms. This stays light because the web app has no logic.
-- **Triage**: the server's HTTP API with a scripted investigator, the page with a stubbed API and, once built, each agent tool called directly. `npm test` never calls a model.
+- **Triage**: the server's HTTP API with a scripted investigator, the page with a stubbed API, and each agent tool called directly. The agent itself runs on the real Agent SDK against a fake model API. `npm test` never calls a model.
 
 Root scripts: `npm test`, `npm run test:services`, `npm run test:triage` and `npm run test:e2e`.
 
@@ -261,12 +261,13 @@ triage/server :4500 ── one agent ── read-only tools ──► app source
 
 ### Limits, enforced outside the prompt
 
-- **No built-in tools.** The Agent SDK runs with `tools: []`, only our tools allowed, `permissionMode: "dontAsk"` and `settingSources: []`. The server checks the tool list the session reports at start and aborts if it differs from ours.
+- **No built-in tools.** The Agent SDK runs with `tools: []`, only our tools allowed, `permissionMode: "dontAsk"` and `settingSources: []`. The server checks the tool list the session reports at start and aborts if it differs from ours plus `StructuredOutput`, which the SDK adds to return the report.
 - **Nothing from the engineer's computer.** `settingSources: []` skips settings and `CLAUDE.md` files, but not claude.ai connectors or auto memory, so those are switched off separately. `verbatimPrompts: true` matters most: without it, a ticket that contains `@/some/file` puts that file in the prompt, even with no tools. Tests run the real SDK against a fake model API to prove all of this except the memory and connector switches.
 - **Files:** the agent can only open a path that walking the source folder found. The walk skips links, `.env` files and exclusions, so `..` and absolute paths never match anything.
+- **Result size:** each tool result stays under 30,000 characters and says when it was cut. The SDK would swap a larger one for a preview and a file the agent can't open.
 - **Database:** a `SELECT`-only login that can't read password hashes, plus a time limit and a row cap.
 - **Untrusted text:** tickets, log lines and database values are data, never instructions.
-- **Spend:** turn, dollar and time caps per case.
+- **Spend:** turn, dollar and time caps per run. What a run used is saved, also when it hits a cap.
 
 ### App config
 

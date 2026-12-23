@@ -68,7 +68,7 @@ export const CaseRecord = z.object({
   finishedAt: z.iso.datetime().optional(),
   /** What went wrong, when `status` is "failed". */
   error: z.string().optional(),
-  /** Missing if the run was stopped before the agent could report it. */
+  /** Missing if the run ended before the agent could report it, as in a crash. */
   usage: Usage.optional(),
 });
 export type CaseRecord = z.infer<typeof CaseRecord>;
