@@ -109,6 +109,22 @@ Deleting a task is a soft delete: the row stays, with who deleted it and when, a
 
 Indexes: `(teamId, status)` and `(assigneeId)`.
 
+**TaskHistory**
+
+| Column    | Type                            | Notes                                                              |
+| --------- | ------------------------------- | ------------------------------------------------------------------ |
+| id        | bigint PK                       | auto-increment, so it is also the order of the changes             |
+| taskId    | uuid                            | FK → Task; a task with history can't be removed from the database  |
+| action    | enum(CREATED, UPDATED, DELETED) | a status change, assign or unassign is an `UPDATED`                |
+| changes   | json                            | changed fields only, e.g. `{"status":{"from":"TODO","to":"DONE"}}` |
+| actorId   | uuid                            | who did it, lives in users_db                                      |
+| requestId | varchar(64)                     | the request that did it, for tracing                               |
+| createdAt | datetime                        |                                                                    |
+
+Every change to a task through the API adds one entry, in the same transaction. A request that changes nothing adds none. No API returns the history; it is for support. A change made directly in the database, such as a support fix, leaves no entry.
+
+Index: `(taskId)`.
+
 ### notify_db
 
 **Notification**
@@ -311,7 +327,8 @@ The triage tool is built from the tickets in `.scratch/support-triage/issues/`, 
 - **The gateway does authentication; services trust `x-user-id`.** Only the gateway is exposed, so services skip JWT checks. The risk is anything else on the internal network, which is acceptable for a demo. Production would use mTLS or signed internal tokens.
 - **Synchronous REST plus a dedupe key** instead of a message broker. It's simpler to run and to trace. The dedupe key makes retries safe, and section 4 notes the outbox trade-off.
 - **Request ID in `AsyncLocalStorage`** instead of passing it by hand. Passing it through the shared client means one forgotten argument can't break tracing.
-- **Deleting a task is a soft delete, and there is deliberately no restore button.** The row records who deleted it and when, so support can trace an accidental delete and restore exactly the right rows. Restoring is a support task, reviewed by a person. The cost is that every query has to leave deleted rows out, so all access to a single task goes through two shared functions, one to load and one to change it, and both skip deleted rows. The delete itself is one SQL statement with the same check, because Prisma would also move `updatedAt`.
+- **Deleting a task is a soft delete, and there is deliberately no restore button.** The row records who deleted it and when, so support can trace an accidental delete and restore exactly the right rows. Restoring is a support task, reviewed by a person. The cost is that every query has to leave deleted rows out, so all access to a single existing task goes through two shared functions, one to load and one to change it, and both skip deleted rows.
+- **Task history is saved in the same transaction as the change.** The logs also show what happened, but they are lost with the containers and don't hold the old values. The row is locked before it is read, so two people editing at once each get a correct "before" value. The cost is a few extra queries per change, and that edits to the same task take turns. Entries say what changed instead of naming a kind of edit, because one edit can change the title and the status together.
 - **Triage limits enforced outside the prompt**, through the tool list, the database login and path checks. A prompt is a request; a missing permission is a guarantee.
 - **File access is a list, not a path check.** Resolving a path and checking where it ends up is easy to get wrong (links, `..`, letter case). Comparing it with the files a walk found is one rule. The cost is a walk per call, which takes milliseconds here.
 - **Code search is literal text, not patterns.** A slow pattern would block the whole server, including the timer that stops the run.

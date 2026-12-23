@@ -222,6 +222,8 @@ browser → gateway POST /api/auth/login { email, password }
 
 **Membership rule for every endpoint**: the caller must be a member of the task's team, checked with users `GET /teams/:teamId/members/:callerId`. If users says 404, the endpoint answers **404 `NOT_FOUND`** (never 403), so a task's or team's existence isn't revealed. A **deleted** task gets that same 404 everywhere and is in no list. If users fails (5xx/timeout), answer 502 `UPSTREAM_ERROR`.
 
+**History**: every create, edit, assign, unassign and delete that changes something adds one `TaskHistory` entry (plan §3), saved together with the change or not at all. No endpoint returns it.
+
 ### `GET /tasks?teamId=&status=&assigneeId=`
 
 - **Auth**: caller + membership of `teamId`.
@@ -247,7 +249,7 @@ browser → gateway POST /api/auth/login { email, password }
 
 - **Auth**: caller + membership. Any member may edit any field below.
 - **Body** `UpdateTaskBody` (strict): any of `title`, `description` (`null` clears), `status`, `dueDate` (`null` clears). At least one field. Unknown keys, including `assigneeId`, are a 400.
-- **200** `TaskResponse` (`updatedAt` advances).
+- **200** `TaskResponse` (`updatedAt` advances, unless every field already had the given value: then nothing is written).
 - **Errors**: 400, 401, 404, 502.
 - **Side effects**: logs `task status changed` with `from` and `to` when the status changes.
 
