@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   check:
-    # The name is what "required checks" on main refer to.
+    # Branch rules refer to a check by this name, so renaming one can block merges.
     name: ${{ matrix.check }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
