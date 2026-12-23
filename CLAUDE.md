@@ -17,10 +17,12 @@ A first line of support for any app. An engineer pastes a vague client message; 
 
 ## How to work
 
-- Do one ticket at a time per session or agent, from `.scratch/support-triage/issues/`. The spec beside them lists the agreed test boundaries. At the end of each ticket, run the tests, tick its boxes, set its status to `done`, summarize what changed and **stop**.
-- Always branch from an up-to-date `main`. Give each ticket its own branch and git worktree: `git worktree add -b ticket/<NN>-<slug> ../bug-triage-swarm-worktrees/<NN>-<slug> main`. Then run `npm install` and `npm run prisma:generate` in it.
+- Do one ticket at a time per session or agent, from `.scratch/support-triage/issues/`. The spec beside them lists the agreed test boundaries. At the end of each ticket, run the tests, tick its boxes, set its status to `done`, open a pull request, summarize what changed and **stop**.
+- Always branch from an up-to-date `main` (`git pull --ff-only` first). Give each ticket its own branch and git worktree: `git worktree add -b ticket/<NN>-<slug> ../bug-triage-swarm-worktrees/<NN>-<slug> main`. Then run `npm install` and `npm run prisma:generate` in it.
 - Tickets may run in parallel only if their blockers are merged and they don't change the same code. Only one worktree can run the Docker stack at a time (fixed project name and ports).
-- Merge a ticket into `main` only after the user approves it, then remove its worktree and delete its branch.
+- Every ticket reaches `main` through its own pull request. Push the ticket branch and open a PR into `main`, titled like a commit, that links the ticket and says what changed and how it was tested. If `gh` isn't available, push the branch and give the user the compare link and the PR text.
+- **Only the user merges PRs.** Never merge one, turn on auto-merge or push ticket work straight to `main`. Put review fixes on the same branch.
+- After the user has merged a PR, pull `main`, then remove the ticket's worktree and delete its branch.
 - Major design changes go into `docs/plan.md` first and need approval.
 - Explain key design decisions briefly, so they can be defended in an interview.
 - **Never plant bugs or write an answer key** in this repository. That happens outside it. Fixing a real bug, and describing it in a ticket, is fine.
