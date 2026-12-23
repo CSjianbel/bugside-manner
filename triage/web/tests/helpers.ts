@@ -1,6 +1,6 @@
 /** A fake triage server: stubs `fetch` and `EventSource`. All data is made up. */
 import type { CaseView } from "@triage/server/contracts";
-import { act } from "@testing-library/react";
+import { act, waitFor } from "@testing-library/react";
 import { vi } from "vitest";
 
 export const CASE_ID = "7d1f6f0e-2b4a-4c3e-9a51-0c6f1c2d3e4f";
@@ -69,12 +69,19 @@ export function fakeServer(routes: Record<string, Handler>) {
   }
   vi.stubGlobal("EventSource", FakeEventSource);
 
-  const emit = (event: Event, readyState = 1) =>
+  /** Waits for the page to open a stream, which can be just after it shows the case. */
+  const emit = async (event: Event, readyState = 1) => {
+    const stream = await waitFor(() => {
+      const latest = streams.at(-1);
+      if (!latest || latest.readyState === FakeEventSource.CLOSED)
+        throw new Error("No open stream");
+      return latest;
+    });
     act(() => {
-      const stream = streams.at(-1)!;
       stream.readyState = readyState;
       stream.dispatchEvent(event);
     });
+  };
   return {
     calls,
     routes,

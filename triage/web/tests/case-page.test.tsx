@@ -39,13 +39,13 @@ describe("watching a case", () => {
     expect(screen.getByText("ada@example.test")).toBeInTheDocument();
     expect(status()).toHaveTextContent("Investigating");
 
-    server.send(caseView({ steps: [step("Read the message")] }));
+    await server.send(caseView({ steps: [step("Read the message")] }));
     expect(steps()).toEqual(["Read the message"]);
-    server.send(caseView({ steps: [step("Read the message"), step("Looked for the task")] }));
+    await server.send(caseView({ steps: [step("Read the message"), step("Looked for the task")] }));
     expect(steps()).toEqual(["Read the message", "Looked for the task"]);
     expect(screen.queryByRole("heading", { name: "Report" })).not.toBeInTheDocument();
 
-    server.send(
+    await server.send(
       caseView({
         status: "done",
         finishedAt: "2026-12-23T09:31:05.000Z",
@@ -79,10 +79,10 @@ describe("watching a case", () => {
     const server = open({ [LOAD]: () => json(200, caseView()) });
     await screen.findByRole("status");
 
-    server.drop();
+    await server.drop();
     expect(status()).toHaveTextContent("Connection lost. Reconnecting");
 
-    server.reconnect();
+    await server.reconnect();
     expect(status()).toHaveTextContent("Investigating");
   });
 
@@ -90,12 +90,12 @@ describe("watching a case", () => {
     const server = open({ [LOAD]: () => json(200, caseView()) });
     await screen.findByRole("status");
 
-    server.refuse();
+    await server.refuse();
     expect(screen.getByRole("alert")).toHaveTextContent("Live updates stopped");
 
     await userEvent.setup().click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByRole("status")).toHaveTextContent("Investigating");
-    server.send(caseView({ steps: [step("Read the message")] }));
+    await server.send(caseView({ steps: [step("Read the message")] }));
     expect(steps()).toEqual(["Read the message"]);
   });
 
@@ -105,7 +105,7 @@ describe("watching a case", () => {
     });
     await screen.findByRole("status");
 
-    server.refuse();
+    await server.refuse();
 
     expect(screen.getByText(/My task is gone/)).toBeInTheDocument();
     expect(steps()).toEqual(["Read the message"]);
@@ -174,7 +174,7 @@ describe("a failed run", () => {
 
     await waitFor(() => expect(status()).toHaveTextContent("Investigating"));
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    server.send(caseView({ status: "done", steps: [step("Second try")], report }));
+    await server.send(caseView({ status: "done", steps: [step("Second try")], report }));
     expect(steps()).toEqual(["Second try"]);
     expect(screen.getByText(report.summary)).toBeInTheDocument();
   });

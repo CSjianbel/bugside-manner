@@ -65,6 +65,8 @@ npm run test:e2e          # end-to-end tests against the running stack
 
 `npm test` and `npm run test:services` start a throwaway MySQL in Docker, run the tests against it and remove it. They don't need the stack and don't touch its data. To run something else against a database like that, put it after `npm run with-test-db --`.
 
+GitHub runs the typecheck, lint, formatting and `npm test` on every pull request.
+
 ## Status
 
 - [x] Phase 1: skeleton, Docker Compose, health checks, request-ID logging, DB isolation
