@@ -8,7 +8,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TeamBoard } from "@/components/board/team-board";
 import { AppShell } from "@/components/shell/app-shell";
-import { ada, json } from "./helpers/api";
+import { ada, apiError, json } from "./helpers/api";
 import { boardGateway, brief, GET, LIST, task, taskList, venue } from "./helpers/board";
 import { taskParam, visit } from "./helpers/board-navigation";
 import {
@@ -71,6 +71,27 @@ describe("opening a notification on the same board", () => {
     expect(gateway.callsTo(READ(note))).toHaveLength(1);
     expect(gateway.callsTo(LIST)).toHaveLength(1);
     if (wanted === handed) expect(gateway.callsTo(GET(handed))).toHaveLength(1);
+  });
+
+  it.each([
+    ["the board still shows", knownNote, brief, false],
+    ["the board never had", newNote, handed, false],
+    ["whose sheet is already open", knownNote, brief, true],
+  ])("says so for a deleted task %s", async (_label, note, deleted, sheetOpen) => {
+    const { gateway, user } = await onTheBoard();
+    if (sheetOpen) {
+      await user.click(screen.getByRole("button", { name: brief.title }));
+      await screen.findByRole("dialog", { name: brief.title });
+    }
+    gateway.routes[GET(deleted)] = () => apiError(404, "NOT_FOUND", "Not found");
+
+    await user.click(bell());
+    await user.click(await waitFor(() => opener(note.payload.taskTitle)));
+
+    expect(await screen.findByText("Task not found")).toBeInTheDocument();
+    expect(screen.getByText(/may have been deleted/i)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: deleted.title })).not.toBeInTheDocument();
+    expect(unread()).toBe(1);
   });
 
   // The usual handoff: a task already on screen is assigned to me by someone else.

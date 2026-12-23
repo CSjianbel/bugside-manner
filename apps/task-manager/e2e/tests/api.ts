@@ -43,6 +43,7 @@ export class Browser {
   post = (path: string, body?: unknown, headers?: Record<string, string>) =>
     this.request("POST", path, body, headers);
   patch = (path: string, body: unknown) => this.request("PATCH", path, body);
+  delete = (path: string) => this.request("DELETE", path);
 }
 
 export type Person = { browser: Browser; id: string; email: string; name: string };

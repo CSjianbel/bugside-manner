@@ -12,7 +12,7 @@ import { useTeamName } from "@/components/teams/use-team-name";
 import { Alert } from "@/components/ui/alert";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { ApiError } from "@/lib/api/client";
+import { ApiError, isNotFound } from "@/lib/api/client";
 import { describeError } from "@/lib/api/describe-error";
 import { loadMembers, loadTask } from "@/lib/api/tasks";
 import { usePageTitle } from "@/lib/hooks/use-page-title";
@@ -26,6 +26,7 @@ import { MissingTask, TaskNotFound, TaskSheet } from "./task-sheet";
 import { TaskTicket } from "./task-ticket";
 import { useAssign } from "./use-assign";
 import { useCardFocus } from "./use-card-focus";
+import { useDeleteTask } from "./use-delete-task";
 import { useNotices } from "./use-notices";
 import { FIELD_NAMES, type DraftOptions, type Drafts, type LostSave } from "./use-task-draft";
 import { useTaskUrl } from "./use-task-url";
@@ -35,15 +36,39 @@ export function TeamBoard({ teamId }: { teamId: string }) {
   const me = useMe();
   const name = useTeamName(teamId);
   usePageTitle(name);
-  const list = useTasks(teamId);
-  const { tasks, adopt, refresh, save } = list;
-  const members = useResource(useCallback(() => loadMembers(teamId), [teamId]));
+  const { notices, report, clearNotice, clearTaskNotices, clearNotices } = useNotices();
   const taskId = useSearchParams().get("task");
+
+  /** The list and the open task as they are now, for effects and replies that come later. */
+  const listed = useRef<ApiTaskResponse[]>(undefined);
+  const showing = useRef(taskId);
+
+  /** A change was refused because its task has been deleted. */
+  const onGone = useCallback(
+    (id: string) => {
+      clearTaskNotices(id);
+      const title = listed.current?.find((task) => task.id === id)?.title;
+      // Its own sheet says so itself.
+      if (!title || showing.current === id) return;
+      report(
+        `${id}:gone`,
+        `“${title}” is no longer there. It may have been deleted, or you're no longer in its team.`,
+      );
+    },
+    [clearTaskNotices, report],
+  );
+
+  const list = useTasks(teamId, onGone);
+  const { tasks, gone, adopt, refresh, drop, save } = list;
+  useEffect(() => {
+    listed.current = tasks;
+    showing.current = taskId;
+  });
+  const members = useResource(useCallback(() => loadMembers(teamId), [teamId]));
   const url = useTaskUrl(taskId);
   const focus = useCardFocus();
 
   const [mineOnly, setMineOnly] = useState(false);
-  const { notices, report, clearNotice, clearNotices } = useNotices();
   /** What just happened, for the status region. `shown` if it needs to be seen too. */
   const [note, setNote] = useState<{ text: string; shown?: boolean }>();
   /** Text that couldn't be saved after its sheet closed, kept for next time. */
@@ -67,19 +92,48 @@ export function TeamBoard({ teamId }: { teamId: string }) {
   });
   const { forget, arrived, handoff, receive } = assignment;
 
-  /** The list as it is now, for effects that mustn't re-run when it changes. */
-  const listed = useRef(tasks);
-  useEffect(() => {
-    listed.current = tasks;
+  /** Just deleted here, and still shown by its sheet until that has closed. */
+  const [leaving, setLeaving] = useState<ApiTaskResponse>();
+  if (leaving && leaving.id !== taskId) setLeaving(undefined);
+
+  /** The server no longer has this task, whoever deleted it. */
+  const removeTask = useCallback(
+    (id: string) => {
+      drop(id);
+      clearTaskNotices(id);
+    },
+    [drop, clearTaskNotices],
+  );
+
+  const deletion = useDeleteTask({
+    isOpen: (id) => editors.current.has(id),
+    report,
+    clearNotice,
+    onDeleted: (task) => {
+      removeTask(task.id);
+      setNote({ text: `Deleted ${task.title}` });
+      // Not `isOpen`: a refused edit may already have replaced the editor.
+      if (showing.current !== task.id) return;
+      setLeaving(task);
+      url.close();
+    },
+    onMissing: (task) => {
+      removeTask(task.id);
+      setNote({ text: `${task.title} was already gone` });
+    },
   });
+  const { forget: forgetDeletion } = deletion;
 
   /** Fetches a listed task again. One we don't have is `MissingTask`'s to fetch. */
   const recheck = useCallback(
     (id: string) => {
       if (!listed.current?.some((task) => task.id === id)) return;
-      loadTask(id).then(refresh, () => {}); // The copy we have stays.
+      loadTask(id).then(refresh, (error: unknown) => {
+        if (isNotFound(error)) removeTask(id);
+        // Otherwise the copy we have stays.
+      });
     },
-    [refresh],
+    [refresh, removeTask],
   );
 
   // The board's copy may be old by the time a task is opened.
@@ -105,10 +159,13 @@ export function TeamBoard({ teamId }: { teamId: string }) {
           else adopt(task);
           if (task.assigneeId === me.id && before?.assigneeId !== me.id) receive(id, me.id);
         },
-        () => {}, // The copy we have, if any, stays.
+        (error: unknown) => {
+          if (isNotFound(error)) removeTask(id);
+          // Otherwise the copy we have, if any, stays.
+        },
       );
     },
-    [teamId, me.id, adopt, refresh, receive],
+    [teamId, me.id, adopt, refresh, receive, removeTask],
   );
 
   useEffect(() => onTaskChanged(deliver), [deliver]);
@@ -120,9 +177,10 @@ export function TeamBoard({ teamId }: { teamId: string }) {
       return () => {
         editors.current.delete(taskId);
         forget(taskId);
+        forgetDeletion(taskId);
       };
     },
-    [forget],
+    [forget, forgetDeletion],
   );
 
   /** Every save goes through here: a newer value replaces whatever was lost before. */
@@ -139,6 +197,7 @@ export function TeamBoard({ teamId }: { teamId: string }) {
   const onLostSave = useCallback(
     (lost: LostSave) => {
       const { task, field, typed, reason } = lost;
+      if (gone.has(task.id)) return;
       const receive = editors.current.get(task.id);
       if (receive) return receive(lost);
       if (field !== "status" && typed !== undefined) {
@@ -153,7 +212,7 @@ export function TeamBoard({ teamId }: { teamId: string }) {
             : `Couldn't save the ${FIELD_NAMES[field]} of “${task.title}”. Open the task to try again.`,
       );
     },
-    [report],
+    [report, gone],
   );
 
   function move(task: ApiTaskResponse, status: TaskStatus) {
@@ -189,7 +248,7 @@ export function TeamBoard({ teamId }: { teamId: string }) {
   const people = members.status === "ready" ? members.data.items : [];
   const ready = tasks && members.status === "ready";
   const shown = ready ? tasks.filter((task) => !mineOnly || task.assigneeId === me.id) : [];
-  const open = ready ? tasks.find((task) => task.id === taskId) : undefined;
+  const open = ready ? (tasks.find((task) => task.id === taskId) ?? leaving) : undefined;
 
   return (
     <div {...focus}>
@@ -365,11 +424,14 @@ export function TeamBoard({ teamId }: { teamId: string }) {
                 assignment={assignment.outcomes[open.id] ?? {}}
                 handoff={handoff?.taskId === open.id ? handoff : undefined}
                 onAssign={(person) => assignment.assign(open, person)}
+                deletion={deletion.deletions[open.id] ?? {}}
+                onDelete={() => deletion.remove(open)}
+                onDeclineDelete={() => forgetDeletion(open.id)}
               />
-            ) : Id.safeParse(taskId).success ? (
+            ) : Id.safeParse(taskId).success && !gone.has(taskId) ? (
               <MissingTask taskId={taskId} teamId={teamId} onFound={adopt} />
             ) : (
-              // Not an id at all, so there is nothing to ask the server for.
+              // Deleted, or not an id at all: there is nothing to ask the server for.
               <TaskNotFound />
             )}
           </TaskSheet>

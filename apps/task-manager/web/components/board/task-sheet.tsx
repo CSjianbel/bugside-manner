@@ -78,7 +78,9 @@ export function TaskSheet({ taskId, label, from, onClose, children }: TaskSheetP
         return;
       }
       if (event.key !== "Tab" || !panel.current) return;
-      const stops = [...panel.current.querySelectorAll<HTMLElement>(FOCUSABLE)];
+      const stops = [...panel.current.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+        (stop) => !stop.matches(":disabled"),
+      );
       const first = stops[0];
       const last = stops.at(-1);
       const at = document.activeElement;
@@ -139,11 +141,20 @@ interface MissingTaskProps {
 }
 
 export function TaskNotFound() {
+  const heading = useRef<HTMLHeadingElement>(null);
+
+  // It can replace an editor that had the focus, which would then be lost.
+  useEffect(() => {
+    if (document.activeElement === document.body) heading.current?.focus();
+  }, []);
+
   return (
     <>
-      <h2 className="font-display text-sheet">Task not found</h2>
+      <h2 ref={heading} tabIndex={-1} className="font-display text-sheet">
+        Task not found
+      </h2>
       <p className="mt-2 text-graphite">
-        It may have been removed, or it belongs to another team. Close this to see the board.
+        It may have been deleted, or it belongs to another team. Close this to see the board.
       </p>
     </>
   );

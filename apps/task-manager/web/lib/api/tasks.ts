@@ -30,5 +30,7 @@ export const assignTask = (id: string, body: ApiAssignTaskBody) =>
     schema: ApiTaskResponse,
   });
 
+export const deleteTask = (id: string) => apiFetch(taskPath(id), { method: "DELETE" });
+
 export const updateTask = (id: string, body: ApiUpdateTaskBody) =>
   apiFetch(taskPath(id), { method: "PATCH", body, schema: ApiTaskResponse });

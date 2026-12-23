@@ -40,6 +40,9 @@ export class ApiError extends Error {
   }
 }
 
+/** It isn't there, or we may not know that it is: the API doesn't say which. */
+export const isNotFound = (error: unknown) => error instanceof ApiError && error.status === 404;
+
 interface ApiFetchOptions<T> {
   method?: string;
   body?: unknown;

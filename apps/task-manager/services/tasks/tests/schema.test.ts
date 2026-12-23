@@ -192,6 +192,8 @@ describe("Task table", () => {
       dueDate: "date null",
       createdAt: "datetime(3) not null",
       updatedAt: "datetime(3) not null",
+      deletedAt: "datetime(3) null",
+      deletedById: "char(36) null",
     });
   });
 

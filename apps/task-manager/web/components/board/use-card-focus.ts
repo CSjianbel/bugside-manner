@@ -4,7 +4,8 @@ import { useLayoutEffect, useRef, type FocusEvent } from "react";
 
 /**
  * A ticket that changes column is a new element, which would drop a keyboard
- * user's focus. This puts it back on the same control of the same ticket.
+ * user's focus. This puts it back on the same control of the same ticket, or on
+ * the board's title if the ticket is gone.
  * Spread the result on an element around the board.
  */
 export function useCardFocus() {
@@ -13,7 +14,8 @@ export function useCardFocus() {
   useLayoutEffect(() => {
     const held = last.current;
     if (!held || held.element.isConnected || document.activeElement !== document.body) return;
-    document.querySelector<HTMLElement>(held.selector)?.focus();
+    const again = document.querySelector<HTMLElement>(held.selector);
+    (again ?? document.getElementById("board-title"))?.focus();
   });
 
   return {

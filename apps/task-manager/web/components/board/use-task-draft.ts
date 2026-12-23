@@ -97,7 +97,7 @@ export function useTaskDraft({ task, save, initial, attach, onLostSave }: DraftO
     setSaved(false);
     clearProblems(field);
     try {
-      if ((await save(before.id, field, body)) === "superseded") return;
+      if ((await save(before.id, field, body)) !== "saved") return;
       if (field !== "status" && draftsRef.current[field] === typed) setDraft(field, undefined);
       setSaved(true);
     } catch (error) {
