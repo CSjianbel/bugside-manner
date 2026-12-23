@@ -4,15 +4,15 @@
 
 **Blocked by:** 02 (Delete a task)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Test at:** S1 (agreed in the spec)
 
 **Read first:** `.scratch/support-triage/spec.md` and `CLAUDE.md`
 
-- [ ] Create, edit, status change, assign, unassign and delete each write one entry
-- [ ] Entries hold before and after values for changed fields only
-- [ ] The change and its entry are saved together or not at all
-- [ ] A request that changes nothing writes nothing
-- [ ] Not exposed through any API
-- [ ] Typecheck, lint and the full test suite pass
+- [x] Create, edit, status change, assign, unassign and delete each write one entry
+- [x] Entries hold before and after values for changed fields only
+- [x] The change and its entry are saved together or not at all
+- [x] A request that changes nothing writes nothing
+- [x] Not exposed through any API
+- [x] Typecheck, lint and the full test suite pass
