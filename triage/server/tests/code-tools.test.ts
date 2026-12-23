@@ -78,6 +78,19 @@ describe("app_overview", () => {
     expect(shop.text).toContain("shop/src/orders.ts");
     expect(shop.text).not.toContain("catalog");
   });
+
+  it("still says how to see more when the folders are too many to list", async () => {
+    const many = Object.fromEntries(
+      Array.from({ length: 401 }, (_, i) => [`${"deep".repeat(25)}-${i}/a.ts`, ""]),
+    );
+    const { call } = await bookshop(many);
+
+    const { text } = await call("app_overview");
+
+    expect(text.length).toBeLessThanOrEqual(30_000);
+    expect(text).toContain("more folders not shown.]");
+    expect(text).toMatch(/\[Too many files to list\. .*\]$/);
+  });
 });
 
 describe("read_file", () => {
@@ -108,12 +121,14 @@ describe("read_file", () => {
   });
 
   it("stops early when the lines are long, and says where", async () => {
-    const line = "y".repeat(400);
+    // 100 of these lines, with their numbers, almost fill a result.
+    const line = "y".repeat(295);
     const { call } = await bookshop({ "wide.ts": `${line}\n`.repeat(300) });
 
     const { text } = await call("read_file", { file: "wide.ts" });
 
-    expect(text.length).toBeLessThan(35_000);
+    expect(text.length).toBeLessThanOrEqual(30_000);
+    expect(text).not.toContain("[Cut: ");
     const last = Number(/lines 1 to (\d+) of 300/.exec(text)![1]);
     expect(text).toContain(`\n${last}: yyy`);
     expect(text).not.toContain(`\n${last + 1}: `);
@@ -227,6 +242,16 @@ describe("search_code", () => {
     expect(text).toContain("5000 matches");
     expect(text).toMatch(/first \d+/);
     expect(step).toContain("5000 matches");
+  });
+
+  it("stops early when the matches are long, and still says there were more", async () => {
+    // 100 of these matches, with their file and line, almost fill a result.
+    const { call } = await bookshop({ "wide.ts": `needle ${"y".repeat(280)}\n`.repeat(300) });
+
+    const { text } = await call("search_code", { text: "needle" });
+
+    expect(text.length).toBeLessThanOrEqual(30_000);
+    expect(text).toMatch(/\[Only the first \d+ of 300 matches\. .*\]$/);
   });
 
   it("says which files were too large to search", async () => {

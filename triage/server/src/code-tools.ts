@@ -1,6 +1,6 @@
 import { posix } from "node:path";
 import { z } from "zod";
-import { defineTool, type AgentTool } from "./agent-tool.js";
+import { defineTool, MAX_RESULT_LENGTH, type AgentTool } from "./agent-tool.js";
 import type { AppConfig } from "./app-config.js";
 import { isInFolder } from "./source-files.js";
 
@@ -8,11 +8,8 @@ const MAX_LISTED = 400;
 const MAX_LINES = 400;
 const MAX_MATCHES = 100;
 const MAX_LINE_LENGTH = 500;
-/**
- * For one result. The Agent SDK swaps anything over 50,000 characters for a
- * preview and a file the agent can't open, and also has a limit in tokens.
- */
-const MAX_RESULT_LENGTH = 30_000;
+/** The rest of a result is for saying what it shows and how to see more. */
+const MAX_LINES_LENGTH = MAX_RESULT_LENGTH - 5_000;
 
 const folderInput = z
   .string()
@@ -117,7 +114,7 @@ function takeFitting(lines: string[], max: number): string[] {
   let length = 0;
   const end = lines.findIndex((line, i) => {
     length += line.length + 1;
-    return i >= max || length > MAX_RESULT_LENGTH;
+    return i >= max || length > MAX_LINES_LENGTH;
   });
   return end === -1 ? lines : lines.slice(0, end);
 }
