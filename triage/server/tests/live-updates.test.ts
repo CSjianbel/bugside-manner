@@ -10,9 +10,8 @@ import {
   tempRunsDir,
   testApp,
   WEB_ORIGIN,
+  type App,
 } from "./helpers.js";
-
-type App = ReturnType<typeof testApp>;
 
 /** Follows a case the way the page does. `next()` is undefined once the stream ends. */
 async function follow(app: App, id: string) {

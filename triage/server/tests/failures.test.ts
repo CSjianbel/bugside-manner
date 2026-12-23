@@ -1,4 +1,6 @@
 import { randomUUID } from "node:crypto";
+import { appendFileSync, mkdirSync, readdirSync } from "node:fs";
+import { join } from "node:path";
 import request from "supertest";
 import { describe, expect, it } from "vitest";
 import type { Report } from "../src/contracts.js";
@@ -65,14 +67,73 @@ describe("a run that fails", () => {
 
     expect(await getCase(afterRestart, id)).toMatchObject({
       status: "failed",
-      error: "The triage server stopped before this run finished.",
+      error: "This run was cut short: the triage server stopped or couldn't save the result.",
     });
     await request(afterRestart).post(`/api/cases/${id}/retry`).expect(200);
     expect((await finishedCase(afterRestart, id)).status).toBe("done");
   });
 });
 
+describe("trouble with the disk", () => {
+  it("still opens and retries a case whose last step was only half written", async () => {
+    const runsDir = tempRunsDir();
+    const app = testApp({ runsDir, investigator: failsOnce() });
+    const { id } = await openCase(app);
+    await finishedCase(app, id);
+    appendFileSync(join(runsDir, id, "steps.jsonl"), '{"at":"2026-12-');
+
+    expect((await getCase(app, id)).steps.map((s) => s.text)).toEqual(["Run 1"]);
+    await request(app).post(`/api/cases/${id}/retry`).expect(200);
+    expect((await finishedCase(app, id)).status).toBe("done");
+  });
+
+  it("calls a run failed, not done, when its result can't be saved", async () => {
+    const runsDir = tempRunsDir();
+    const app = testApp({
+      runsDir,
+      investigator: async () => {
+        // A folder where the case file is written first makes that write fail.
+        mkdirSync(join(runsDir, readdirSync(runsDir)[0]!, "case.json.tmp"));
+        return report;
+      },
+    });
+    const { id } = await openCase(app);
+
+    const failed = await finishedCase(app, id);
+
+    expect(failed.status).toBe("failed");
+    expect(failed.report).toBeUndefined();
+  });
+});
+
 describe("retrying", () => {
+  it("ignores a late step from the run that failed", async () => {
+    const runsDir = tempRunsDir();
+    let lateStep!: () => Promise<void>;
+    let runs = 0;
+    const app = testApp({
+      runsDir,
+      investigator: async (_ticket, { step }) => {
+        runs += 1;
+        if (runs === 1) {
+          lateStep = () => step("Too late");
+          throw new Error("Timed out");
+        }
+        await lateStep();
+        await step("Run 2");
+        return report;
+      },
+    });
+    const { id } = await openCase(app);
+    await finishedCase(app, id);
+
+    await request(app).post(`/api/cases/${id}/retry`).expect(200);
+
+    await finishedCase(app, id);
+    const saved = await getCase(testApp({ runsDir }), id);
+    expect(saved.steps.map((s) => s.text)).toEqual(["Run 2"]);
+  });
+
   it("runs the same ticket again, starting from a clean slate", async () => {
     const runsDir = tempRunsDir();
     const app = testApp({ runsDir, investigator: failsOnce() });

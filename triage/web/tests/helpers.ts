@@ -81,6 +81,8 @@ export function fakeServer(routes: Record<string, Handler>) {
     send: (view: CaseView) => emit(new MessageEvent("message", { data: JSON.stringify(view) })),
     /** The connection dropped; the browser is already trying again. */
     drop: () => emit(new Event("error"), 0),
+    /** The server refused the stream, so the browser won't try again. */
+    refuse: () => emit(new Event("error"), 2),
     reconnect: () => emit(new Event("open")),
   };
 }

@@ -47,20 +47,32 @@ export const openCase = (ticket: Ticket) =>
 
 export const loadCase = (id: string) => request(`/api/cases/${encodeURIComponent(id)}`);
 
-export const retryCase = (id: string) =>
-  request(`/api/cases/${encodeURIComponent(id)}/retry`, { method: "POST" });
+/** Retries a failed case. If it was already retried, in another tab say, returns it as it is now. */
+export async function retryCase(id: string): Promise<CaseView> {
+  try {
+    return await request(`/api/cases/${encodeURIComponent(id)}/retry`, { method: "POST" });
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 409) return loadCase(id);
+    throw error;
+  }
+}
 
 type Follower = {
   onChange: (view: CaseView) => void;
   /** False while the connection is down; the browser keeps trying by itself. */
   onConnection: (connected: boolean) => void;
+  /** The server refused the stream, so the browser has stopped trying. */
+  onLost: () => void;
 };
 
 /** Follows a running case until it ends. Returns a function that stops following. */
-export function followCase(id: string, { onChange, onConnection }: Follower): () => void {
+export function followCase(id: string, { onChange, onConnection, onLost }: Follower): () => void {
   const source = new EventSource(`${BASE_URL}/api/cases/${encodeURIComponent(id)}/events`);
   source.addEventListener("open", () => onConnection(true));
-  source.addEventListener("error", () => onConnection(false));
+  source.addEventListener("error", () => {
+    if (source.readyState === EventSource.CLOSED) onLost();
+    else onConnection(false);
+  });
   source.addEventListener("message", (event: MessageEvent<string>) => {
     const view = CaseView.parse(JSON.parse(event.data));
     // The server ends the stream here; without this the browser would reconnect.

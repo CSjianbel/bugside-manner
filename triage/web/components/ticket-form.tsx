@@ -1,6 +1,6 @@
 "use client";
 
-import { CreateCaseBody } from "@triage/server/contracts";
+import { CreateCaseBody, MAX_MESSAGE_LENGTH } from "@triage/server/contracts";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type SubmitEvent } from "react";
 import { describeError, openCase } from "@/lib/api";
@@ -47,7 +47,7 @@ export function TicketForm() {
   }
 
   const errorFor = (field: Field) => (invalid?.field === field ? invalid.error : undefined);
-  const describe = (field: Field) => ({
+  const fieldProps = (field: Field) => ({
     id: field,
     "aria-invalid": errorFor(field) !== undefined,
     "aria-describedby": `${field}-note`,
@@ -62,12 +62,12 @@ export function TicketForm() {
         </label>
         <textarea
           ref={messageRef}
-          {...describe("message")}
+          {...fieldProps("message")}
           rows={10}
           className="field resize-y py-3 font-client text-client"
         />
         <Note field="message" error={errorFor("message")}>
-          Paste it exactly as they wrote it, up to 20,000 characters.
+          {`Paste it exactly as they wrote it, up to ${MAX_MESSAGE_LENGTH.toLocaleString("en-US")} characters.`}
         </Note>
       </div>
       <div className="flex max-w-md flex-col gap-2">
@@ -76,7 +76,7 @@ export function TicketForm() {
         </label>
         <input
           ref={emailRef}
-          {...describe("senderEmail")}
+          {...fieldProps("senderEmail")}
           type="email"
           autoComplete="off"
           className="field h-11"

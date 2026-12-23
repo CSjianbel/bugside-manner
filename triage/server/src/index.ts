@@ -12,7 +12,7 @@ const log = pino({ base: { service: "triage" }, timestamp: pino.stdTimeFunctions
 const app = createApp({
   log,
   investigator: createScriptedInvestigator({ stepMs: 1500 }),
-  runsDir: process.env.TRIAGE_RUNS_DIR ?? fileURLToPath(new URL("../../runs", import.meta.url)),
+  runsDir: fileURLToPath(new URL("../../runs", import.meta.url)),
   webOrigins: ["http://localhost:3500", "http://127.0.0.1:3500"],
 });
 

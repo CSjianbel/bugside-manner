@@ -39,7 +39,7 @@ export function testApp(options: { investigator?: Investigator; runsDir?: string
   });
 }
 
-type App = ReturnType<typeof testApp>;
+export type App = ReturnType<typeof testApp>;
 
 export async function openCase(app: App, body: object = { message: "My task is gone" }) {
   const res = await request(app).post("/api/cases").send(body).expect(201);

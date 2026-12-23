@@ -5,7 +5,7 @@
 import { z } from "zod";
 
 export const MAX_MESSAGE_LENGTH = 20_000;
-export const MESSAGE_TOO_LONG = "This message is too long. Keep it under 20,000 characters.";
+export const MESSAGE_TOO_LONG = `This message is too long. Keep it under ${MAX_MESSAGE_LENGTH.toLocaleString("en-US")} characters.`;
 
 export const CreateCaseBody = z.object({
   message: z

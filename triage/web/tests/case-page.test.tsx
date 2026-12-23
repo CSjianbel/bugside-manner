@@ -83,6 +83,19 @@ describe("watching a case", () => {
     expect(status()).toHaveTextContent("Investigating");
   });
 
+  it("stops waiting when live updates are refused, and can pick them up again", async () => {
+    const server = open({ [LOAD]: () => json(200, caseView()) });
+    await screen.findByRole("status");
+
+    server.refuse();
+    expect(screen.getByRole("alert")).toHaveTextContent("Live updates stopped");
+
+    await userEvent.setup().click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("Investigating");
+    server.send(caseView({ steps: [step("Read the message")] }));
+    expect(steps()).toEqual(["Read the message"]);
+  });
+
   it("shows markup in a message as text", async () => {
     const message = "<img src=x onerror=alert(1)> **help**";
     open({ [LOAD]: () => json(200, caseView({ ticket: { message } })) });
@@ -112,6 +125,20 @@ describe("a failed run", () => {
     server.send(caseView({ status: "done", steps: [step("Second try")], report }));
     expect(steps()).toEqual(["Second try"]);
     expect(screen.getByText(report.summary)).toBeInTheDocument();
+  });
+
+  it("catches up when the case was already retried in another tab", async () => {
+    const server = open({
+      [LOAD]: () => json(200, failed),
+      [RETRY]: () => apiError(409, "Only a failed case can be retried."),
+    });
+    const retry = await screen.findByRole("button", { name: "Retry" });
+    server.routes[LOAD] = () => json(200, caseView({ status: "done", report }));
+
+    await userEvent.setup().click(retry);
+
+    expect(await screen.findByText(report.summary)).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("says so when the retry can't start, and can be tried again", async () => {

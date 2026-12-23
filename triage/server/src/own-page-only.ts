@@ -8,8 +8,9 @@ const LOOPBACK_NAMES = new Set(["localhost", "127.0.0.1", "[::1]"]);
  * open in the engineer's browser could start cases or read client messages.
  *
  * - `Origin` names the site a script runs on. Browsers always send it on a
- *   cross-site POST. Tools like curl send none and are let through: they
- *   already run on this computer.
+ *   cross-site POST, but not when a page only loads an image or follows a
+ *   link; `Sec-Fetch-Site` covers those. Tools like curl send neither and are
+ *   let through: they already run on this computer.
  * - `Host` must be this computer. A hostile domain that resolves to 127.0.0.1
  *   (DNS rebinding) counts as same-origin, so the `Origin` check can miss it.
  */
@@ -17,7 +18,11 @@ export function ownPageOnly(webOrigins: readonly string[]): RequestHandler {
   return (req, res, next) => {
     const origin = req.header("origin");
     const host = (req.header("host") ?? "").replace(/:\d+$/, "").toLowerCase();
-    if (!LOOPBACK_NAMES.has(host) || (origin !== undefined && !webOrigins.includes(origin))) {
+    const ownPage =
+      origin === undefined
+        ? !["cross-site", "same-site"].includes(req.header("sec-fetch-site") ?? "")
+        : webOrigins.includes(origin);
+    if (!LOOPBACK_NAMES.has(host) || !ownPage) {
       throw new HttpError(403, "FORBIDDEN", "Only the triage page can use this server.");
     }
     if (origin !== undefined) {

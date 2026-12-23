@@ -11,6 +11,12 @@ type Live = { view: CaseView; listeners: Set<Listener> };
 
 const now = () => new Date().toISOString();
 
+function newRun(of: Pick<CaseView, "id" | "ticket"> & { createdAt?: string }): Live {
+  const startedAt = now();
+  const view: CaseView = { createdAt: startedAt, ...of, status: "running", startedAt, steps: [] };
+  return { view, listeners: new Set() };
+}
+
 /**
  * Runs investigations. A running case lives in memory and every change is
  * saved before it is shown, so what an engineer sees survives a restart.
@@ -26,6 +32,8 @@ export function createCaseRunner({ log, investigator, store }: CaseRunnerDeps) {
   async function investigate({ id, ticket }: CaseView, live: Live): Promise<Report> {
     const result = await investigator(ticket, {
       async step(text) {
+        // A step that arrives after its run ended must not land in a later run.
+        if (running.get(id) !== live) return;
         const step = { at: now(), text };
         await store.appendStep(id, step);
         update(live, { ...live.view, steps: [...live.view.steps, step] });
@@ -43,15 +51,14 @@ export function createCaseRunner({ log, investigator, store }: CaseRunnerDeps) {
     try {
       const report = await investigate(view, live);
       finished = { ...live.view, status: "done", report, finishedAt: now() };
+      await store.saveCase(finished);
     } catch (err) {
       log.warn({ err, caseId: view.id }, "run failed");
       const error = err instanceof Error ? err.message : String(err);
       finished = { ...live.view, status: "failed", error, finishedAt: now() };
-    }
-    try {
-      await store.saveCase(finished);
-    } catch (err) {
-      log.error({ err, caseId: view.id }, "could not save the finished case");
+      await store.saveCase(finished).catch((saveErr: unknown) => {
+        log.error({ err: saveErr, caseId: view.id }, "could not save the failed case");
+      });
     }
     running.delete(view.id);
     update(live, finished);
@@ -63,11 +70,11 @@ export function createCaseRunner({ log, investigator, store }: CaseRunnerDeps) {
     const live = running.get(id);
     if (live) return live.view;
     if (saved?.status !== "running") return saved;
-    // Saved as running, but this process isn't running it.
+    // Saved as running, but nothing is running it.
     return {
       ...saved,
       status: "failed",
-      error: "The triage server stopped before this run finished.",
+      error: "This run was cut short: the triage server stopped or couldn't save the result.",
     };
   }
 
@@ -87,17 +94,9 @@ export function createCaseRunner({ log, investigator, store }: CaseRunnerDeps) {
     },
 
     async open(ticket: Ticket): Promise<CaseView> {
-      const at = now();
-      const view: CaseView = {
-        id: randomUUID(),
-        ticket,
-        status: "running",
-        createdAt: at,
-        startedAt: at,
-        steps: [],
-      };
+      const live = newRun({ id: randomUUID(), ticket });
+      const { view } = live;
       await store.saveCase(view);
-      const live: Live = { view, listeners: new Set() };
       running.set(view.id, live);
       void run(view, live);
       return view;
@@ -106,15 +105,8 @@ export function createCaseRunner({ log, investigator, store }: CaseRunnerDeps) {
     /** Starts a failed case again. Returns undefined if it didn't fail or is already running. */
     async retry({ id, ticket, createdAt, status }: CaseView): Promise<CaseView | undefined> {
       if (status !== "failed" || running.has(id)) return undefined;
-      const view: CaseView = {
-        id,
-        ticket,
-        status: "running",
-        createdAt,
-        startedAt: now(),
-        steps: [],
-      };
-      const live: Live = { view, listeners: new Set() };
+      const live = newRun({ id, ticket, createdAt });
+      const { view } = live;
       // No await between the check and this, so a second retry can't also pass it.
       running.set(id, live);
       try {

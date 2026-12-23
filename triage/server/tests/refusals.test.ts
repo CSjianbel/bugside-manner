@@ -77,6 +77,18 @@ describe("requests from other websites", () => {
     await request(app).options("/api/cases").set("origin", "https://evil.test").expect(403);
   });
 
+  // An image or link on another site sends no Origin, but the browser still says where it's from.
+  it("refuses a request another site makes without an Origin", async () => {
+    const app = testApp();
+    const { id } = await openCase(app);
+    const get = (from: string) => request(app).get(`/api/cases/${id}`).set("sec-fetch-site", from);
+
+    await get("cross-site").expect(403);
+    await get("none").expect(200);
+    // localhost to 127.0.0.1 counts as cross-site, but the page is named in Origin.
+    await get("cross-site").set("origin", WEB_ORIGIN).expect(200);
+  });
+
   // DNS rebinding: a hostile name that resolves to 127.0.0.1 looks same-origin to the browser.
   it("refuses a request addressed to a name that isn't this computer", async () => {
     const app = testApp();

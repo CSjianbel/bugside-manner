@@ -47,17 +47,25 @@ export function createCaseStore(runsDir: string) {
       const record = await readIfExists(file(id, "case.json"));
       if (record === undefined) return undefined;
       const steps = await readIfExists(file(id, "steps.jsonl"));
-      const report = await readIfExists(file(id, "report.json"));
-      return {
+      const view = {
         ...CaseRecord.parse(JSON.parse(record)),
-        steps: (steps ?? "")
-          .split("\n")
-          .filter(Boolean)
-          .map((line) => Step.parse(JSON.parse(line))),
-        ...(report === undefined ? {} : { report: Report.parse(JSON.parse(report)) }),
+        steps: (steps ?? "").split("\n").flatMap(parseStep),
       };
+      // A report counts only once its case is saved as done.
+      if (view.status !== "done") return view;
+      const report = await readFile(file(id, "report.json"), "utf8");
+      return { ...view, report: Report.parse(JSON.parse(report)) };
     },
   };
+}
+
+/** Skips a line cut off by a crash or a full disk, so it can't lock the whole case. */
+function parseStep(line: string): Step[] {
+  try {
+    return [Step.parse(JSON.parse(line))];
+  } catch {
+    return [];
+  }
 }
 
 async function readIfExists(path: string): Promise<string | undefined> {

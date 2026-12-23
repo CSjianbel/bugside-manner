@@ -34,11 +34,17 @@ export function useCase(id: string) {
   const running = view?.status === "running";
   useEffect(() => {
     if (!running) return;
-    return followCase(id, { onChange: setView, onConnection: setConnected });
-  }, [id, running]);
+    return followCase(id, {
+      onChange: setView,
+      onConnection: setConnected,
+      onLost: () => setProblem({ message: "Live updates stopped.", canTryAgain: true }),
+    });
+    // `attempt` reopens the stream when the engineer tries again.
+  }, [id, running, attempt]);
 
   const reload = useCallback(() => {
     setProblem(undefined);
+    setConnected(true);
     setAttempt((n) => n + 1);
   }, []);
 
