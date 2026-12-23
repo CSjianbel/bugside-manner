@@ -1,14 +1,15 @@
 import { defineConfig } from "prisma/config";
 
-// Containers always set DATABASE_URL. On the host (tests, `migrate dev`) it
-// falls back to the throwaway test database: `docker compose --profile test up -d mysql-test`.
-const TEST_DB = "mysql://tasks_svc:tasks_dev_pw@127.0.0.1:3307";
+// On the host, `npm run with-test-db` starts a throwaway MySQL and says where it
+// is. Containers set DATABASE_URL instead. There is no other fallback.
+const { TEST_DB_HOST, TEST_DB_PORT, DATABASE_URL, SHADOW_DATABASE_URL } = process.env;
+const testDb = TEST_DB_HOST && `mysql://tasks_svc:tasks_dev_pw@${TEST_DB_HOST}:${TEST_DB_PORT}`;
 
 export default defineConfig({
   schema: "prisma/schema.prisma",
   migrations: { path: "prisma/migrations" },
   datasource: {
-    url: process.env.DATABASE_URL ?? `${TEST_DB}/tasks_db`,
-    shadowDatabaseUrl: process.env.SHADOW_DATABASE_URL ?? `${TEST_DB}/tasks_db_shadow`,
+    url: testDb ? `${testDb}/tasks_db` : DATABASE_URL,
+    shadowDatabaseUrl: testDb ? `${testDb}/tasks_db_shadow` : SHADOW_DATABASE_URL,
   },
 });

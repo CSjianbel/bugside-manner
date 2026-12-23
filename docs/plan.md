@@ -27,6 +27,7 @@ apps/task-manager/
   shared/                   logger, request-ID context, HTTP client, error handler, API contracts
   db/init/                  MySQL init SQL: schemas and per-service logins
   e2e/                      end-to-end tests and the seed script
+  testing/                  with-test-db: a throwaway MySQL per test run
   docker-compose.yml
   docker-compose.triage.yml (planned) publishes MySQL on loopback for the triage tool
   triage.config.yaml        describes this app to the triage tool
@@ -48,9 +49,9 @@ There is one MySQL 8 server with one schema and one login per service. Each logi
 | `tasks_db`  | `tasks_svc`  | tasks         |
 | `notify_db` | `notify_svc` | notify        |
 
-Each schema also gets a `<name>_shadow` schema that only its own login can use. `prisma migrate dev` needs it.
+Each schema also gets a `<name>_shadow` schema that only its own login can use. `prisma migrate dev` needs it. New migrations are created on a throwaway MySQL (section 7), never on the stack's.
 
-Tests use a **separate MySQL container** (Compose profile `test`, data on tmpfs) with the same schemas and logins. The triage tool's own tests use it too, so they never touch dev data.
+Tests never touch dev data. Each run gets a **throwaway MySQL** with the same schemas and logins (section 7). The triage tool's database tests (planned) will use one too.
 
 IDs are UUIDs (`CHAR(36)`). That way IDs from different services can't collide, and they can't be enumerated.
 
@@ -207,7 +208,7 @@ If the notify call fails, the assignment is still saved. The failure is logged a
 
 ## 5. Runtime and Compose
 
-- Services: `mysql`, `users`, `tasks`, `notify`, `gateway`, `web`. The profile `test` adds `mysql-test`.
+- Services: `mysql`, `users`, `tasks`, `notify`, `gateway`, `web`.
 - **Only `web` (3000) and `gateway` (4000) publish host ports.** Everything else is reachable only on the Compose network. To inspect the DB, use `docker compose exec mysql mysql …`.
 - Hot reload: dependencies are installed into the image at build time. Only source folders (`src/`, `prisma/`, `shared/src/`, `web/app/`) are bind-mounted, so Linux `node_modules` never mixes with macOS ones. `tsx watch` restarts a service when its code changes, and `next dev` reloads the web app. After changing a `package.json`, run `docker compose up --build`.
 - Logs go to stdout as JSON; read them with `docker compose logs`. There is no log aggregation stack (decided against Loki and Grafana).
@@ -224,10 +225,12 @@ If the notify call fails, the assignment is still saved. The failure is logged a
 ## 7. Tests
 
 - **Unit** (Vitest): pure logic such as validation, permission rules and dedupe keys.
-- **Service integration** (Vitest and Supertest): each service runs against `mysql-test`. Calls to other services are stubbed at the HTTP client, so each service is tested alone.
+- **Service integration** (Vitest and Supertest): each service runs against a real MySQL. Calls to other services are stubbed at the HTTP client, so each service is tested alone.
 - **Contract smoke** (Vitest): one test runs the full stack through the gateway (register, create team, create task, assign, check notification). It runs against the Compose stack.
 - **Web**: a few component tests (Vitest and Testing Library) for the forms. This stays light because the web app has no logic.
 - **Triage**: the server's HTTP API with a scripted investigator, the page with a stubbed API, and each agent tool called directly. The agent itself runs on the real Agent SDK against a fake model API. `npm test` never calls a model.
+
+**Every test run gets its own database.** `npm run with-test-db -- <command>` starts a throwaway MySQL with the stack's image and init script, on a free loopback port and with its data in memory. It runs the command, removes the container and passes on the exit code. A shared test database was simpler, but one branch's migration broke another branch's tests. The wrapper passes only a host and port, and each service adds its own login and schema, so a service that reads another's tables fails its tests. `npm test` therefore needs Docker running, but not the stack.
 
 Root scripts: `npm test`, `npm run test:services`, `npm run test:triage` and `npm run test:e2e`.
 

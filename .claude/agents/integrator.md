@@ -12,7 +12,7 @@ You are the integrator (and platform engineer) for the task-manager build swarm.
 
 1. Read every team's report in the run's mailbox, and `contract-requests.md`. Note anything a team assumed instead of building.
 2. Merge each team branch (`build/<team>`) into the integration branch, one at a time, with a merge commit per team. Resolve conflicts carefully; for `package-lock.json`, take one side then run `npm install` to regenerate it.
-3. After all merges: `npm run prisma:generate`, `npm run typecheck`, `npx eslint .`, `npm test` (the test DB must be up). Fix integration problems with the smallest correct change, in the owning team's folder, and note each fix in your report.
+3. After all merges: `npm run prisma:generate`, `npm run typecheck`, `npx eslint .`, `npm test` (needs Docker running). Fix integration problems with the smallest correct change, in the owning team's folder, and note each fix in your report.
 4. Rebuild and start the stack: `docker compose -f apps/task-manager/docker-compose.yml up -d --build --wait`. All containers must be healthy.
 5. Write end-to-end tests in `apps/task-manager/e2e/tests/` for the main flows through the real gateway:
    - register two users, log in (cookie set, `httpOnly`), `/api/me` works, logout clears it

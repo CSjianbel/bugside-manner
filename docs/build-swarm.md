@@ -62,13 +62,11 @@ Then: security review of the whole folder, a final check and a report.
 ## Running it
 
 ```bash
-# 1. test DB up (the teams' integration tests use it)
-docker compose -f apps/task-manager/docker-compose.yml --profile test up -d --wait mysql-test
+# 1. launch all five leads (or name some: … build-swarm/run.sh users tasks),
+#    with a test DB that lives as long as the run
+npm run with-test-db -- build-swarm/run.sh
 
-# 2. launch all five leads (or name some: build-swarm/run.sh users tasks)
-build-swarm/run.sh
-
-# 3. watch progress, commits and cost
+# 2. watch progress, commits and cost
 build-swarm/status.sh
 ```
 

@@ -21,6 +21,7 @@ A first line of support for any app. An engineer pastes a vague client message; 
 - Always branch from an up-to-date `main` (`git pull --ff-only` first). Give each ticket its own branch and git worktree: `git worktree add -b ticket/<NN>-<slug> ../bug-triage-swarm-worktrees/<NN>-<slug> main`. Then run `npm install` and `npm run prisma:generate` in it.
 - Tickets may run in parallel only if their blockers are merged and they don't change the same code. Only one worktree can run the Docker stack at a time (fixed project name and ports).
 - Every ticket reaches `main` through its own pull request. Push the ticket branch and open a PR into `main`, titled like a commit, that links the ticket and says what changed and how it was tested. If `gh` isn't available, push the branch and give the user the compare link and the PR text.
+- Every PR description has a **Merge order** section: the tickets or PRs that must be merged first (or "nothing"), the tickets waiting for it, and whether it conflicts with other open PRs.
 - **Only the user merges PRs.** Never merge one, turn on auto-merge or push ticket work straight to `main`. Put review fixes on the same branch.
 - After the user has merged a PR, pull `main`, then remove the ticket's worktree and delete its branch.
 - Major design changes go into `docs/plan.md` first and need approval.
@@ -56,10 +57,11 @@ npm run prisma:generate     # generate Prisma clients (needed before typecheck/t
 npm run typecheck           # tsc in every workspace
 npm run lint                # ESLint
 npm run format              # Prettier
-npm test                    # unit + service tests (no Docker needed)
+npm test                    # unit + service tests; needs Docker running, not the stack
+npm run with-test-db -- <command>   # run a command against a MySQL of its own (see below)
 npm run dev                 # docker compose up --build (apps/task-manager)
 npm run dev:triage          # triage page :3500 and server :4500 (no Docker; needs a Claude sign-in, see README)
-npm run test:triage         # triage tests only
+npm run test:triage         # triage tests only (no Docker)
 npm run test:e2e            # end-to-end tests; needs the stack running
 npm run down                # stop the stack
 ```
@@ -70,8 +72,21 @@ In `apps/task-manager/`:
 docker compose logs -f users                  # follow one service's logs
 docker compose logs --no-log-prefix | grep <requestId>   # trace one request
 docker compose exec mysql mysql -uroot -p     # DB shell (MySQL is not published to the host)
-docker compose --profile test up -d mysql-test   # start the throwaway test DB
 docker compose down -v                        # stop and wipe the dev database
+```
+
+The users, tasks and notify tests need a database and refuse to run without `with-test-db`. `npm test` and `npm run test:services` already use it. Each run gets its own throwaway MySQL, so worktrees can test at the same time.
+
+```bash
+npm run with-test-db -- npm test -w @task-manager/tasks -- tests/get-task.test.ts   # one file
+npm run migrate:dev -w @task-manager/tasks -- --name <name>   # create a migration, on its own MySQL
+```
+
+- **To keep one database up while you rerun tests**, run `npm run with-test-db -- sleep 3600` in the background. It prints `TEST_DB_HOST=… TEST_DB_PORT=…`; put those in front of `npm test -w …`. Stop it when you're done. In a terminal, `npm run with-test-db -- zsh` does the same.
+- **Without a terminal, `migrate:dev` refuses a migration that raises a warning**, such as a new unique column. Write it with the command below, which also creates the folder, and review the SQL:
+
+```bash
+npm run with-test-db -- npm exec -w @task-manager/tasks -- prisma migrate diff --from-migrations prisma/migrations --to-schema prisma/schema.prisma --script --output prisma/migrations/<timestamp>_<name>/migration.sql
 ```
 
 ## Code conventions

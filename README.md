@@ -57,11 +57,13 @@ Log in at http://localhost:3000/login as `ada.seed@example.test` (also `ben.seed
 
 ```bash
 npm run prisma:generate   # once, so type checks and tests can see the Prisma clients
-npm test                  # unit and service tests
+npm test                  # unit and service tests; needs Docker running
 npm run test:services     # shared + the four services only
 npm run test:triage       # the triage server and page only
 npm run test:e2e          # end-to-end tests against the running stack
 ```
+
+`npm test` and `npm run test:services` start a throwaway MySQL in Docker, run the tests against it and remove it. They don't need the stack and don't touch its data. To run something else against a database like that, put it after `npm run with-test-db --`.
 
 ## Status
 
