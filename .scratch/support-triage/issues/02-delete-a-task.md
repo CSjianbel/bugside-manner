@@ -4,16 +4,16 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Test at:** S1, S2, end-to-end (agreed in the spec)
 
 **Read first:** `.scratch/support-triage/spec.md` and `CLAUDE.md`
 
-- [ ] Any member of the task's team can delete it; anyone else gets the same 404 as for an unknown task
-- [ ] A deleted task is absent from lists, and reading, editing, assigning or deleting it returns 404
-- [ ] Deletion time and person are stored; nothing else on the row changes
-- [ ] The board asks for confirmation and handles a failed delete
-- [ ] Opening an old notification for a deleted task shows a clear message
-- [ ] There is deliberately no restore button; the docs say so
-- [ ] Typecheck, lint and the full test suite pass
+- [x] Any member of the task's team can delete it; anyone else gets the same 404 as for an unknown task
+- [x] A deleted task is absent from lists, and reading, editing, assigning or deleting it returns 404
+- [x] Deletion time and person are stored; nothing else on the row changes
+- [x] The board asks for confirmation and handles a failed delete
+- [x] Opening an old notification for a deleted task shows a clear message
+- [x] There is deliberately no restore button; the docs say so
+- [x] Typecheck, lint and the full test suite pass
