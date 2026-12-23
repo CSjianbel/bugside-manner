@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# Pull requests can come from strangers: read-only, and no secrets anywhere in
+# this file. The tests use a fake model API, so CI never needs a Claude key.
+permissions:
+  contents: read
+
+# A new push to a pull request replaces its running checks. Every push to main
+# is checked to the end.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    # The name is what "required checks" on main refer to.
+    name: ${{ matrix.check }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      # One failure must not hide another.
+      fail-fast: false
+      matrix:
+        # Root npm scripts, the same ones people and agents run. `test` starts
+        # its own MySQL through with-test-db.
+        check: [typecheck, lint, "format:check", test]
+    steps:
+      # Pinned to commits, because a tag can be moved to other code.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run prisma:generate
+      - run: npm run ${{ matrix.check }}
