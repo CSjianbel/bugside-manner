@@ -30,16 +30,15 @@ npm run dev          # builds and starts the stack, then follows the logs
 
 ## Run the triage page
 
-First, sign in to Claude. Create an API key in the [Claude Console](https://platform.claude.com/) and set it in the terminal you start the server from:
+You need a Claude sign-in. If you use Claude Code with a paid plan, you already have one. Otherwise create an API key in the [Claude Console](https://platform.claude.com/) and set it first with `export ANTHROPIC_API_KEY=your-api-key`.
 
 ```bash
-export ANTHROPIC_API_KEY=your-api-key
 npm run dev:triage   # needs no Docker; open http://localhost:3500
 ```
 
-- **Each case costs money.** A run stops at 40 turns, about $2 or 10 minutes, whichever comes first. What it used is saved with the case.
+- **Each case uses your plan's limits, or costs money with an API key.** If the key is set, it is used even when you have a plan. A run stops at 40 turns, about $2 or 10 minutes, whichever comes first. What it used is saved with the case.
 - The Agent SDK doesn't read `.env` files, so the key has to be in the environment.
-- Without a key, the SDK uses your Claude Code login if you have one. Anthropic doesn't allow a product to offer claude.ai login to other people, so use a key for anything beyond your own computer.
+- A plan covers your own use only ([how plans count it](https://support.claude.com/en/articles/15036540-use-the-claude-agent-sdk-with-your-claude-plan)). Anthropic doesn't allow a product to run other people's requests on it, so a hosted version needs an API key.
 - Bedrock, Vertex and Foundry also work. See the [Agent SDK quickstart](https://code.claude.com/docs/en/agent-sdk/quickstart) (checked 2026-12-23).
 
 The page and its server (port 4500) listen on this computer only. Each case is saved in `triage/runs/<case-id>/`, which git ignores.
