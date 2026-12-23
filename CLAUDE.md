@@ -22,6 +22,7 @@ A first line of support for any app. An engineer pastes a vague client message; 
 - Tickets may run in parallel only if their blockers are merged and they don't change the same code. Only one worktree can run the Docker stack at a time (fixed project name and ports).
 - Every ticket reaches `main` through its own pull request. Push the ticket branch and open a PR into `main`, titled like a commit, that links the ticket and says what changed and how it was tested. If `gh` isn't available, push the branch and give the user the compare link and the PR text.
 - Every PR description has a **Merge order** section: the tickets or PRs that must be merged first (or "nothing"), the tickets waiting for it, and whether it conflicts with other open PRs.
+- GitHub runs `typecheck`, `lint`, `format:check` and `test` on every PR (`.github/workflows/ci.yml`). Wait for them and fix what fails before you call a ticket finished. The end-to-end tests aren't included.
 - **Only the user merges PRs.** Never merge one, turn on auto-merge or push ticket work straight to `main`. Put review fixes on the same branch.
 - After the user has merged a PR, pull `main`, then remove the ticket's worktree and delete its branch.
 - Major design changes go into `docs/plan.md` first and need approval.

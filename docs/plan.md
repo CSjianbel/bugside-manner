@@ -234,6 +234,8 @@ If the notify call fails, the assignment is still saved. The failure is logged a
 
 **Every test run gets its own database.** `npm run with-test-db -- <command>` starts a throwaway MySQL with the stack's image and init script, on a free loopback port and with its data in memory. It runs the command, removes the container and passes on the exit code. A shared test database was simpler, but one branch's migration broke another branch's tests. The wrapper passes only a host and port, and each service adds its own login and schema, so a service that reads another's tables fails its tests. `npm test` therefore needs Docker running, but not the stack.
 
+**GitHub checks every pull request and every push to `main`** (`.github/workflows/ci.yml`). Typecheck, lint, formatting and `npm test` are separate jobs, so one failure doesn't hide another. Each job runs the same root script a person would, so a local pass predicts a CI pass. The repository is public, so CI has read-only access and no secrets, and its actions are pinned to exact commits. It can't call a Claude model, because it has no key. The end-to-end tests stay out, because they need the full stack.
+
 Root scripts: `npm test`, `npm run test:services`, `npm run test:triage` and `npm run test:e2e`.
 
 ## 8. Triage design
