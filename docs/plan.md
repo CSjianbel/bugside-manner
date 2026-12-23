@@ -27,6 +27,7 @@ apps/task-manager/
   shared/                   logger, request-ID context, HTTP client, error handler, API contracts
   db/init/                  MySQL init SQL: schemas and per-service logins
   e2e/                      end-to-end tests and the seed script
+  testing/                  with-test-db: a throwaway MySQL per test run
   docker-compose.yml
   docker-compose.triage.yml (planned) publishes MySQL on loopback for the triage tool
   triage.config.yaml        describes this app to the triage tool
