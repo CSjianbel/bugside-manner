@@ -8,7 +8,7 @@
 set -euo pipefail
 
 # Model and effort for team leads (subagents set theirs in .claude/agents/).
-SWARM_MODEL="${SWARM_MODEL:-sonnet}"
+SWARM_MODEL="${SWARM_MODEL:-claude-opus-5-6}"
 SWARM_EFFORT="${SWARM_EFFORT:-medium}"
 
 REPO="$(cd "$(dirname "$0")/.." && pwd)"

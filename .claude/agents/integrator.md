@@ -2,7 +2,7 @@
 name: integrator
 description: After the teams finish, merges their branches, reconciles contract drift, rebuilds the stack, writes and runs the full-flow end-to-end tests. Also the only role that edits shared platform files (Compose, Dockerfile, root config, lockfile).
 tools: Read, Edit, Write, Glob, Grep, Bash
-model: sonnet
+model: claude-opus-5-6
 effort: medium
 ---
 

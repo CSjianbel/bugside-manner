@@ -2,7 +2,7 @@
 name: qa-engineer
 description: Writes tests from the API contract BEFORE the code exists, then verifies finished work with the test suite plus edge cases. Use at the start of each slice and again after review.
 tools: Read, Edit, Write, Glob, Grep, Bash
-model: sonnet
+model: claude-opus-5-6
 effort: medium
 ---
 

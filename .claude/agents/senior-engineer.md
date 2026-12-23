@@ -2,7 +2,7 @@
 name: senior-engineer
 description: Reviews the junior engineer's code for correctness, design, project rules, database design and logging quality. Read-only; returns a verdict with concrete required changes.
 tools: Read, Glob, Grep, Bash
-model: sonnet
+model: claude-opus-5-6
 effort: medium
 ---
 

@@ -2,7 +2,7 @@
 name: security-reviewer
 description: Reviews a team's finished code for security problems, focused on authorization between services, authentication, input validation and secrets. Read-only; returns findings ranked by severity.
 tools: Read, Glob, Grep, Bash
-model: sonnet
+model: claude-opus-5-6
 effort: medium
 ---
 

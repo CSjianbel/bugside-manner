@@ -2,7 +2,7 @@
 name: ux-reviewer
 description: Reviews the web app's visual design, interaction, motion, copy and accessibility against the design direction in the web team brief. Read-only; returns a verdict with concrete required changes.
 tools: Read, Glob, Grep, Bash
-model: sonnet
+model: claude-opus-5-6
 effort: medium
 ---
 

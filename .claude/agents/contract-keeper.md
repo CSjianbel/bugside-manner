@@ -2,7 +2,7 @@
 name: contract-keeper
 description: Owns the API contracts between services and the web app. Writes them before teams start, and decides on change requests teams file during the build.
 tools: Read, Edit, Write, Glob, Grep, Bash
-model: sonnet
+model: claude-opus-5-6
 effort: medium
 ---
 

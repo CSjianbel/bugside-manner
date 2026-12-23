@@ -2,7 +2,7 @@
 name: junior-engineer
 description: Writes production code for one team's slice of work until QA's tests pass. Use for implementation, and for fixing issues raised by the senior engineer, QA, security or UX reviewers.
 tools: Read, Edit, Write, Glob, Grep, Bash, Skill
-model: sonnet
+model: claude-opus-5-6
 effort: medium
 ---
 

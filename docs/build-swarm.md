@@ -18,6 +18,8 @@ orchestrator (main Claude Code session)
 
 Agent definitions live in `.claude/agents/`, team briefs in `build-swarm/teams/`, the lead's instructions in `build-swarm/lead-prompt.md`.
 
+Every role runs on Claude Opus 5.6 (`claude-opus-5-6`) at medium effort. Subagents set this in `.claude/agents/`; leads take it from `SWARM_MODEL` and `SWARM_EFFORT` in `run.sh` and `resume.sh`. The run that built the demo app (`20261215-050352`) used Claude Sonnet 5.5 at medium effort.
+
 ## Roles
 
 | Role              | Scope                | Writes code?         | Job                                                                                    |
