@@ -14,6 +14,17 @@ const PRINT_GREETING = `
 /** A script for the wrapped command: keeps running until it is stopped. */
 const KEEP_RUNNING = `console.log("command started"); setInterval(() => {}, 1000);`;
 
+/**
+ * A script for the wrapped command: carries on after Ctrl+C, like `npm run
+ * --workspaces`, which moves on to the next workspace. Its child does too.
+ */
+const CARRY_ON_REGARDLESS = `
+  const carryOn = 'process.on("SIGINT", () => {}); setInterval(() => {}, 1000);';
+  const child = require("node:child_process").spawn(process.execPath, ["-e", carryOn + 'console.log("command started")'], { stdio: "inherit" });
+  console.log("child pid " + child.pid + ".");
+  eval(carryOn);
+`;
+
 /** Runs the wrapper as a real process, with a small Node script as its command. */
 function withTestDb(script: string, env: NodeJS.ProcessEnv = {}) {
   const child = spawn(
@@ -109,6 +120,29 @@ describe.concurrent("with-test-db", () => {
 
     expect(await run.exitCode, run.output()).toBe(143);
     expect(containerExists(run.container())).toBe(false);
+  });
+
+  test("ends a command that carries on after Ctrl+C, with everything it started", async ({
+    expect,
+  }) => {
+    const run = withTestDb(CARRY_ON_REGARDLESS);
+    await run.waitForOutput("command started");
+    const childPid = Number(/child pid (\d+)\./.exec(run.output())?.[1]);
+
+    run.pressCtrlC();
+
+    expect(await run.exitCode, run.output()).toBe(130);
+    expect(containerExists(run.container())).toBe(false);
+    expect(() => process.kill(childPid, 0)).toThrow("ESRCH");
+  });
+
+  test("an interrupted run never looks like a pass", async ({ expect }) => {
+    const run = withTestDb(`process.on("SIGINT", () => process.exit(0)); ${KEEP_RUNNING}`);
+    await run.waitForOutput("command started");
+
+    run.pressCtrlC();
+
+    expect(await run.exitCode, run.output()).toBe(130);
   });
 
   test("two runs at once each get their own database, and one leaves the other's alone", async ({

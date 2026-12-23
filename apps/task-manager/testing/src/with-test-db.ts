@@ -6,7 +6,7 @@
  * The command finds the database through TEST_DB_HOST and TEST_DB_PORT, and
  * its exit code becomes this command's exit code.
  */
-import { spawn, type ChildProcess, type SpawnOptions } from "node:child_process";
+import { execFileSync, spawn, type ChildProcess, type SpawnOptions } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { constants } from "node:os";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -16,6 +16,7 @@ const HOST = "127.0.0.1";
 const COMPOSE_FILE = fileURLToPath(new URL("../../docker-compose.yml", import.meta.url));
 const INIT_SCRIPTS = fileURLToPath(new URL("../../db/init", import.meta.url));
 const START_TIMEOUT_MS = 120_000;
+const STOP_GRACE_MS = 5_000;
 
 /** Ends the run early with an exit code, and a message if there is something to say. */
 class Stop extends Error {
@@ -32,8 +33,11 @@ let runningCommand: ChildProcess | undefined;
 
 // With these handlers a signal no longer ends this process, so the container
 // is always removed. The command is stopped instead, and its end ends the run.
+// Some commands carry on, such as `npm run --workspaces`, which moves on to the
+// next workspace, so after a grace period the command is killed.
 for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) {
   process.on(signal, () => {
+    if (!interruptedBy) setTimeout(killCommand, STOP_GRACE_MS).unref();
     interruptedBy ??= signal;
     // In a terminal, Ctrl+C has already reached the command. A second SIGINT
     // makes some tools quit without cleaning up.
@@ -43,6 +47,27 @@ for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) {
 }
 // A closed terminal can't be written to. That must not stop the cleanup.
 process.stderr.on("error", () => {});
+
+/** Kills the command and everything it started, parents first so they can't start more. */
+function killCommand(): void {
+  if (!runningCommand?.pid) return;
+  const processes = execFileSync("ps", ["-A", "-o", "pid=,ppid="], { encoding: "utf8" })
+    .trim()
+    .split("\n")
+    .map((line) => line.trim().split(/\s+/).map(Number));
+  const tree = [runningCommand.pid];
+  // The list grows while it is walked, so it reaches every generation.
+  for (const parent of tree) {
+    for (const [pid, ppid] of processes) if (pid && ppid === parent) tree.push(pid);
+  }
+  for (const pid of tree) {
+    try {
+      process.kill(pid, "SIGKILL");
+    } catch {
+      // It has ended in the meantime.
+    }
+  }
+}
 
 function log(message: string): void {
   console.error(`with-test-db: ${message}`);
@@ -141,9 +166,10 @@ function runCommand(command: string, args: string[], port: string): Promise<numb
       env: { ...process.env, TEST_DB_HOST: HOST, TEST_DB_PORT: port },
     });
     runningCommand.once("error", (error) => reject(new Stop(127, error.message)));
-    runningCommand.once("close", (code, signal) =>
-      resolve(code ?? signalExitCode(signal ?? "SIGTERM")),
-    );
+    runningCommand.once("close", (code, signal) => {
+      runningCommand = undefined;
+      resolve(code ?? signalExitCode(signal ?? "SIGTERM"));
+    });
   });
 }
 
@@ -164,7 +190,9 @@ async function main([command, ...args]: string[]): Promise<number> {
   try {
     const port = await startMysql(name, image);
     log(`ready: TEST_DB_HOST=${HOST} TEST_DB_PORT=${port}`);
-    return await runCommand(command, args, port);
+    const exitCode = await runCommand(command, args, port);
+    stopIfInterrupted(); // so an interrupted run never looks like a pass
+    return exitCode;
   } finally {
     await removeContainer(name);
   }
