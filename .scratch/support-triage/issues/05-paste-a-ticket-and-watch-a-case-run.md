@@ -4,17 +4,17 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Test at:** S2, S3 (agreed in the spec)
 
 **Read first:** `.scratch/support-triage/spec.md` and `CLAUDE.md`
 
-- [ ] New server and web workspaces under `triage/`, included in the root scripts, listening on loopback only
-- [ ] Submitting opens a case page with its own URL; steps appear live and survive a refresh
-- [ ] The case, steps and report are saved to disk outside git
-- [ ] Empty and oversized tickets are refused with a clear message
-- [ ] A failed run shows what went wrong and offers a retry
-- [ ] Requests from other websites are refused
-- [ ] The investigator is passed in, so tests never call a model
-- [ ] Typecheck, lint and the full test suite pass
+- [x] New server and web workspaces under `triage/`, included in the root scripts, listening on loopback only
+- [x] Submitting opens a case page with its own URL; steps appear live and survive a refresh
+- [x] The case, steps and report are saved to disk outside git
+- [x] Empty and oversized tickets are refused with a clear message
+- [x] A failed run shows what went wrong and offers a retry
+- [x] Requests from other websites are refused
+- [x] The investigator is passed in, so tests never call a model
+- [x] Typecheck, lint and the full test suite pass

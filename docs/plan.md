@@ -221,9 +221,9 @@ If the notify call fails, the assignment is still saved. The failure is logged a
 - **Service integration** (Vitest and Supertest): each service runs against `mysql-test`. Calls to other services are stubbed at the HTTP client, so each service is tested alone.
 - **Contract smoke** (Vitest): one test runs the full stack through the gateway (register, create team, create task, assign, check notification). It runs against the Compose stack.
 - **Web**: a few component tests (Vitest and Testing Library) for the forms. This stays light because the web app has no logic.
-- **Triage** (planned): the server's HTTP API with a scripted investigator, and each agent tool called directly. `npm test` never calls a model.
+- **Triage**: the server's HTTP API with a scripted investigator, the page with a stubbed API and, once built, each agent tool called directly. `npm test` never calls a model.
 
-Root scripts: `npm test`, `npm run test:services` and `npm run test:e2e`.
+Root scripts: `npm test`, `npm run test:services`, `npm run test:triage` and `npm run test:e2e`.
 
 ## 8. Triage design
 
