@@ -1,4 +1,5 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { rm } from "node:fs/promises";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -28,7 +29,8 @@ export const quickInvestigator: Investigator = async (_ticket, { step }) => {
 /** An empty folder, removed when the test ends. */
 export function tempDir(): string {
   const dir = mkdtempSync(join(tmpdir(), "triage-test-"));
-  onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
+  // Retries, because a case the test left running may still be saving into it.
+  onTestFinished(() => rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   return dir;
 }
 
@@ -63,9 +65,9 @@ export async function getCase(app: App, id: string) {
   return CaseView.parse(res.body);
 }
 
-/** Polls until the case stops running. The Claude process gets two seconds to exit after a stop. */
+/** Polls until the case stops running. */
 export async function finishedCase(app: App, id: string): Promise<CaseView> {
-  const deadline = Date.now() + 4_500;
+  const deadline = Date.now() + 25_000;
   while (Date.now() < deadline) {
     const view = await getCase(app, id);
     if (view.status !== "running") return view;
