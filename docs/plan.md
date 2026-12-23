@@ -304,6 +304,7 @@ The triage tool is built from the tickets in `.scratch/support-triage/issues/`, 
 - **The app is described in config** (`triage.config.yaml`), so the tool can run on another app without code changes.
 - **Live updates use server-sent events, and each event is the whole case.** Updates only go one way, so WebSockets would add nothing. A page that reconnects or refreshes gets the full state in one event, so there is no missed-event logic. The cost is resending earlier steps, which is small for one case.
 - **The triage server accepts only its own page.** It has no login, so it listens on loopback and checks two headers: `Origin` stops other websites, and `Host` stops a hostile domain that resolves to this computer (DNS rebinding).
+- **The triage page looks like a paper triage tag.** The client's message is on the tag and the strip at its foot shows the state of the run. Amber and green mean run state and nothing else, and red means something went wrong. The tokens are in `triage/web/app/globals.css`.
 - **One read-only login across all schemas, for triage only.** Services still can't read each other's data. Support work needs the whole picture, so the tool gets a separate login that can't write.
 
 ## 11. Decisions made

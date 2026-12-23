@@ -16,10 +16,11 @@ import {
 const LOAD = `GET /api/cases/${CASE_ID}`;
 const RETRY = `POST /api/cases/${CASE_ID}/retry`;
 
+/** Each step's text, without the time beside it. */
 const steps = () =>
   within(screen.getByRole("list", { name: "Steps" }))
     .queryAllByRole("listitem")
-    .map((item) => item.textContent);
+    .map((item) => item.textContent.replace(/ \d+ s$/, ""));
 const status = () => screen.getByRole("status");
 
 function open(routes: Parameters<typeof fakeServer>[0]) {
@@ -94,6 +95,55 @@ describe("watching a case", () => {
     expect(await screen.findByRole("status")).toHaveTextContent("Investigating");
     server.send(caseView({ steps: [step("Read the message")] }));
     expect(steps()).toEqual(["Read the message"]);
+  });
+
+  it("keeps the case on screen when live updates are refused", async () => {
+    const server = open({
+      [LOAD]: () => json(200, caseView({ steps: [step("Read the message")] })),
+    });
+    await screen.findByRole("status");
+
+    server.refuse();
+
+    expect(screen.getByText(/My task is gone/)).toBeInTheDocument();
+    expect(steps()).toEqual(["Read the message"]);
+    expect(status()).toHaveTextContent("Connection lost");
+    expect(status()).not.toHaveTextContent("Investigating");
+  });
+
+  it("shows how far into the run each step came", async () => {
+    open({
+      [LOAD]: () =>
+        json(
+          200,
+          caseView({
+            steps: [
+              { at: "2026-12-23T09:30:04.000Z", text: "Read the message" },
+              { at: "2026-12-23T09:31:10.000Z", text: "Looked for the task" },
+            ],
+          }),
+        ),
+    });
+
+    const [first, second] = await screen.findAllByRole("listitem");
+    expect(first).toHaveTextContent("Read the message 4 s");
+    expect(second).toHaveTextContent("Looked for the task 1 min 10 s");
+  });
+
+  it("counts the time while a case runs", async () => {
+    const started = new Date(Date.now() - 65_000).toISOString();
+    open({ [LOAD]: () => json(200, caseView({ startedAt: started })) });
+
+    expect(await screen.findByText("1 min 5 s")).toBeInTheDocument();
+    expect(await screen.findByText("1 min 6 s", {}, { timeout: 2500 })).toBeInTheDocument();
+    // Announcing every second would drown out the steps.
+    expect(status()).not.toHaveTextContent("min");
+  });
+
+  it("offers a way to start a new case", async () => {
+    open({ [LOAD]: () => json(200, caseView()) });
+
+    expect(await screen.findByRole("link", { name: "New case" })).toHaveAttribute("href", "/");
   });
 
   it("shows markup in a message as text", async () => {

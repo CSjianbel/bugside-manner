@@ -54,42 +54,44 @@ export function TicketForm() {
   });
 
   return (
-    <form onSubmit={onSubmit} noValidate className="flex flex-col gap-6">
-      {failure && <Alert>{failure}</Alert>}
-      <div className="flex flex-col gap-2">
-        <label htmlFor="message" className="font-semibold">
-          Client&apos;s message
-        </label>
-        <textarea
-          ref={messageRef}
-          {...fieldProps("message")}
-          rows={10}
-          className="field resize-y py-3 font-client text-client"
-        />
-        <Note field="message" error={errorFor("message")}>
-          {`Paste it exactly as they wrote it, up to ${MAX_MESSAGE_LENGTH.toLocaleString("en-US")} characters.`}
-        </Note>
+    <form onSubmit={onSubmit} noValidate className="tag">
+      <div className="flex flex-1 flex-col gap-5 px-(--tag-inset) pb-6">
+        {failure && <Alert>{failure}</Alert>}
+        <div className="flex flex-1 flex-col gap-2">
+          <label htmlFor="message" className="font-bold">
+            Client&apos;s message
+          </label>
+          <textarea
+            ref={messageRef}
+            {...fieldProps("message")}
+            rows={6}
+            // Pasting is the first thing to do here.
+            autoFocus
+            className="field flex-1 resize-none py-3 font-client text-client"
+          />
+          <Note field="message" error={errorFor("message")}>
+            {`Paste it exactly as they wrote it, up to ${MAX_MESSAGE_LENGTH.toLocaleString("en-US")} characters.`}
+          </Note>
+        </div>
+        <div className="flex flex-col gap-2">
+          <label htmlFor="senderEmail" className="font-bold">
+            Sender&apos;s email (optional)
+          </label>
+          <input
+            ref={emailRef}
+            {...fieldProps("senderEmail")}
+            type="email"
+            autoComplete="off"
+            className="field h-11 shrink-0"
+          />
+          <Note field="senderEmail" error={errorFor("senderEmail")}>
+            Helps find their records sooner.
+          </Note>
+        </div>
       </div>
-      <div className="flex max-w-md flex-col gap-2">
-        <label htmlFor="senderEmail" className="font-semibold">
-          Sender&apos;s email (optional)
-        </label>
-        <input
-          ref={emailRef}
-          {...fieldProps("senderEmail")}
-          type="email"
-          autoComplete="off"
-          className="field h-11"
-        />
-        <Note field="senderEmail" error={errorFor("senderEmail")}>
-          Helps find their records sooner.
-        </Note>
-      </div>
-      <div>
-        <Button type="submit" pending={pending}>
-          {pending ? "Starting investigation" : "Investigate"}
-        </Button>
-      </div>
+      <Button type="submit" strip pending={pending}>
+        {pending ? "Starting investigation" : "Investigate"}
+      </Button>
     </form>
   );
 }

@@ -1,13 +1,29 @@
+import { Row } from "@/components/row";
+import { Split } from "@/components/split";
 import { TicketForm } from "@/components/ticket-form";
+
+/** The order of work in docs/plan.md section 8. */
+const WHAT_HAPPENS = [
+  "Reads the message for who, what, when and where in the app",
+  "Finds the person, their records and the requests around that time",
+  "Tests several explanations against the evidence",
+  "Reports the cause, or the questions to ask the client",
+];
 
 export default function HomePage() {
   return (
-    <div className="max-w-3xl pt-6">
-      <h1 className="text-title font-semibold">What did the client say?</h1>
-      <p className="mt-2 mb-8 max-w-[60ch] text-ink-soft">
-        You get a report to check. Nothing is changed in the app, and nothing is sent to the client.
-      </p>
-      <TicketForm />
-    </div>
+    <Split title="What did the client say?" panel={<TicketForm />}>
+      <p className="mb-10 text-lead font-semibold">You get a report to check.</p>
+      <Row title="What happens">
+        <ol className="trail trail-ahead">
+          {WHAT_HAPPENS.map((text) => (
+            <li key={text}>{text}</li>
+          ))}
+        </ol>
+      </Row>
+      <Row title="Limits">
+        <p>Nothing is changed in the app, and nothing is sent to the client.</p>
+      </Row>
+    </Split>
   );
 }

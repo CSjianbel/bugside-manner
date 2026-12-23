@@ -1,28 +1,42 @@
 @import "tailwindcss";
 
 /*
- * Chart-paper green for the desk, white for the client's message. Three signal
- * colors, used only for the state of a run: amber working, green ready, red stop.
+ * The theme is a paper triage tag: a card with a punched hole and tear-off
+ * colored strips. The client's message is on the tag, and the strip at its foot
+ * is the state of the run. Ceil is the blue of hospital scrubs.
+ *
+ * Amber and green mean the state of a run and nothing else. Red means something
+ * went wrong.
  */
 @theme {
-  --color-desk: #dfeae2;
-  --color-sheet: #fcfefc;
-  --color-ink: #14342b;
-  --color-ink-soft: #45605a;
-  --color-rule: #6f8a81;
-  --color-working: #d48806;
-  --color-ready: #1f8a4c;
-  --color-stop: #b3261e;
-  --color-stop-wash: #fbeceb;
+  --color-ceil: #96a9e2;
+  --color-sheet: #f5f7fd;
+  --color-paper: #ffffff;
+  --color-field: #eef2fc;
+  --color-ink: #1b1f4b;
+  --color-ink-soft: #4c5383;
+  /* Edges of fields and marks: at least 3:1 on paper, field and sheet. */
+  --color-control: #6f78ab;
+  --color-line: #d3daf0;
+
+  --color-working: #ffc42e;
+  --color-ready: #63d69f;
+  --color-stop: #c62a20;
+  --color-stop-wash: #fdeeec;
 
   --text-small: 0.9375rem;
   --text-small--line-height: 1.4rem;
-  --text-lead: 1.25rem;
-  --text-lead--line-height: 1.8rem;
-  --text-client: 1.125rem;
-  --text-client--line-height: 1.8rem;
-  --text-title: 1.75rem;
-  --text-title--line-height: 2.1rem;
+  --text-client: 1.1875rem;
+  --text-client--line-height: 1.9rem;
+  --text-strip: 1.25rem;
+  --text-strip--line-height: 1.6rem;
+  --text-lead: 1.75rem;
+  --text-lead--line-height: 2.2rem;
+  --text-lead--letter-spacing: -0.015em;
+  /* Keeps both pages' titles on one line on a desktop, so the tag stays in place. */
+  --text-title: clamp(2.125rem, 3.4vw, 3rem);
+  --text-title--line-height: 1.05;
+  --text-title--letter-spacing: -0.03em;
 }
 
 @theme inline {
@@ -31,8 +45,12 @@
 }
 
 @layer base {
+  html {
+    color-scheme: light;
+    background-color: var(--color-sheet);
+  }
+
   body {
-    background-color: var(--color-desk);
     color: var(--color-ink);
     line-height: 1.6;
   }
@@ -44,54 +62,147 @@
 }
 
 @layer components {
+  /* Clipped corners and a real hole: the panel shows through both. */
+  .tag {
+    --hole: 0.625rem;
+    --hole-y: 2.25rem;
+    --corner: 2.25rem;
+    --tag-inset: 1.25rem;
+    display: flex;
+    flex-direction: column;
+    padding-top: calc(var(--hole-y) * 2 - 0.5rem);
+    background: radial-gradient(
+        circle at 50% var(--hole-y),
+        var(--color-line) calc(var(--hole) + 0.375rem),
+        transparent calc(var(--hole) + 0.375rem + 0.5px)
+      )
+      var(--color-paper);
+    clip-path: polygon(
+      var(--corner) 0,
+      calc(100% - var(--corner)) 0,
+      100% var(--corner),
+      100% 100%,
+      0 100%,
+      0 var(--corner)
+    );
+    mask: radial-gradient(
+      circle at 50% var(--hole-y),
+      transparent var(--hole),
+      #000 calc(var(--hole) + 0.5px)
+    );
+  }
+
+  @media (width >= 40rem) {
+    .tag {
+      --tag-inset: 1.75rem;
+    }
+  }
+
+  /* The same size on every page, so it stays put from the form to the case. */
+  @media (width >= 64rem) {
+    .tag {
+      flex: 1;
+      max-height: 46rem;
+    }
+  }
+
+  /* A shade at the foot while there is more to read; the paper covers it at the end. */
+  .scroll-cue {
+    background:
+      linear-gradient(transparent, var(--color-paper) 60%) bottom / 100% 4rem no-repeat local,
+      linear-gradient(transparent, var(--color-line)) bottom / 100% 2rem no-repeat scroll;
+  }
+
+  /* The dots above a strip are the perforation it tears along. */
+  .strip {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    width: 100%;
+    min-height: 4.75rem;
+    border-top: 0.25rem dotted var(--color-ceil);
+    background-clip: padding-box;
+    padding: 0.75rem var(--tag-inset);
+    font-size: var(--text-strip);
+    line-height: var(--text-strip--line-height);
+    font-weight: 700;
+    text-align: left;
+    transition: background-color 200ms;
+  }
+
+  /* The tag clips anything outside it, so the ring goes inside. */
+  .strip:focus-visible {
+    outline-color: var(--color-paper);
+    outline-offset: -0.625rem;
+  }
+
   .field {
     width: 100%;
-    border: 1px solid var(--color-rule);
-    border-radius: 0.375rem;
-    background-color: var(--color-sheet);
-    padding-inline: 0.875rem;
+    border-bottom: 2px solid var(--color-control);
+    border-radius: 0.25rem 0.25rem 0 0;
+    background-color: var(--color-field);
+    padding-inline: 1rem;
   }
 
   .field[aria-invalid="true"] {
     border-color: var(--color-stop);
-    box-shadow: inset 0 0 0 1px var(--color-stop);
   }
 
-  /* The investigation as a trail: one mark per step, joined in the order they happened. */
+  /* One mark per step, joined in the order they happen. */
   .trail li {
     position: relative;
-    padding: 0 0 0.875rem 1.75rem;
+    padding: 0 0 1.125rem 2rem;
+  }
+
+  .trail li:last-child {
+    padding-bottom: 0;
   }
 
   .trail li::before {
     content: "";
     position: absolute;
-    top: 0.5em;
+    top: 0.4em;
     left: 0;
-    width: 0.625rem;
-    height: 0.625rem;
+    width: 0.8125rem;
+    height: 0.8125rem;
+    border: 2px solid var(--color-ink);
     border-radius: 50%;
-    background-color: var(--color-rule);
+    background-color: var(--color-ink);
   }
 
   .trail li:not(:last-child)::after {
     content: "";
     position: absolute;
-    top: calc(0.5em + 0.75rem);
-    bottom: calc(-0.5em + 0.125rem);
-    left: calc(0.3125rem - 1px);
-    border-left: 2px solid var(--color-rule);
+    top: calc(0.4em + 0.8125rem);
+    bottom: -0.4em;
+    left: calc(0.40625rem - 1px);
+    border-left: 2px solid var(--color-ink);
+  }
+
+  /* Hollow: these steps haven't happened. */
+  .trail-ahead li::before {
+    border-color: var(--color-control);
+    background-color: transparent;
+  }
+
+  .trail-ahead li:not(:last-child)::after {
+    border-left: 2px dotted var(--color-control);
   }
 
   .trail-running li:last-child::before {
     background-color: var(--color-working);
-    animation: working 1.4s ease-in-out infinite;
+    animation: working 1.6s ease-out infinite;
   }
 }
 
 @keyframes working {
-  50% {
-    box-shadow: 0 0 0 0.375rem rgb(212 136 6 / 0.25);
+  from {
+    box-shadow: 0 0 0 0 rgb(255 196 46 / 0.7);
+  }
+  to {
+    box-shadow: 0 0 0 0.625rem rgb(255 196 46 / 0);
   }
 }
 
