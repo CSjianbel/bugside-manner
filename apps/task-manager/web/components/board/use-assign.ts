@@ -33,9 +33,6 @@ interface Options {
 }
 
 function failureText(error: unknown, title: string, person: ApiTeamMemberResponse | null) {
-  if (error instanceof ApiError && error.status === 404) {
-    return `“${title}” is no longer there. It may have been removed, or you're no longer in its team.`;
-  }
   const what = person
     ? `Couldn't assign “${title}” to ${person.name}.`
     : `Couldn't unassign “${title}”.`;
@@ -74,7 +71,7 @@ export function useAssign({ send, isOpen, report, clearNotice, announce, onNotMe
     tell(task.id, {});
     send(task.id, userId).then(
       (result) => {
-        // With a newer one queued, this is no longer news.
+        // With a newer one queued, or the task gone, this is no longer news.
         if (result !== "saved" || latest.current.get(task.id) !== key) return;
         const text = person
           ? `Assigned ${task.title} to ${person.name}`

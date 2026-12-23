@@ -16,6 +16,7 @@ import {
   renderBoard,
   says,
   serverError,
+  statusTrigger,
   titleIn,
   venue,
 } from "./helpers/board";
@@ -122,6 +123,36 @@ describe("deleting a task", () => {
     expect(within(dialog()).queryByRole("alert")).not.toBeInTheDocument();
   });
 
+  it("keeps Tab inside the sheet while the request is on its way", async () => {
+    const gate = deferred();
+    boardGateway(undefined, { [DELETE]: () => gate.promise });
+    const user = await ask();
+    await user.click(confirm());
+
+    await user.tab();
+    expect(button(/^close$/i)).toHaveFocus();
+    await user.tab({ shift: true });
+    expect(confirm()).toHaveFocus();
+
+    gate.resolve(noContent());
+    await gone();
+  });
+
+  it("moves focus to the board if the sheet was closed before it went through", async () => {
+    const gate = deferred();
+    boardGateway(undefined, { [DELETE]: () => gate.promise });
+    const user = await ask();
+    await user.click(confirm());
+    await user.keyboard("{Escape}");
+    await gone();
+    await waitFor(() => expect(opener(brief.title)).toHaveFocus());
+
+    gate.resolve(noContent());
+
+    await waitFor(() => expect(titleIn("todo", brief.title)).not.toBeInTheDocument());
+    expect(document.getElementById("board-title")).toHaveFocus();
+  });
+
   it("sends one request however often it is pressed", async () => {
     const gate = deferred();
     const api = boardGateway(undefined, { [DELETE]: () => gate.promise });
@@ -220,7 +251,50 @@ describe("edits to a task that gets deleted", () => {
   });
 });
 
-describe("opening a task that someone else deleted", () => {
+describe("a task that someone else deleted", () => {
+  it("leaves the board, with a reason, when it is moved", async () => {
+    boardGateway(undefined, { [PATCH(brief)]: notFound });
+    renderBoard();
+    await loaded();
+    const user = userEvent.setup();
+    await user.click(statusTrigger(brief.title));
+    await user.click(screen.getByRole("menuitem", { name: /move to done/i }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      `“${brief.title}” is no longer there. It may have been deleted`,
+    );
+    expect(screen.queryByRole("button", { name: brief.title })).not.toBeInTheDocument();
+  });
+
+  it("turns into a clear message when it is edited", async () => {
+    boardGateway(undefined, { [PATCH(brief)]: notFound });
+    const user = await open();
+    await user.type(within(dialog()).getByLabelText(/^title/i), " v2");
+    await user.tab();
+
+    expect(await within(dialog()).findByText("Task not found")).toBeInTheDocument();
+    expect(titleIn("todo", brief.title)).not.toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    await gone();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("still closes the sheet if an edit is refused before our own delete is confirmed", async () => {
+    const gate = deferred();
+    boardGateway(undefined, { [DELETE]: () => gate.promise, [PATCH(brief)]: notFound });
+    const user = await open();
+    await user.click(button(/^delete task$/i));
+    await user.click(confirm());
+    await user.type(within(dialog()).getByLabelText(/^title/i), " v2");
+    await user.tab();
+    await within(dialog()).findByText("Task not found");
+
+    gate.resolve(noContent());
+
+    await gone();
+    expect(taskParam()).toBeNull();
+  });
+
   it("replaces the board's old copy with a clear message", async () => {
     boardGateway(undefined, { [GET(brief)]: notFound });
     const user = await open();

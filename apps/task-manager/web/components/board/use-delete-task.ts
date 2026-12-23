@@ -2,7 +2,7 @@
 
 import type { ApiTaskResponse } from "@task-manager/shared/contracts";
 import { useCallback, useState } from "react";
-import { ApiError } from "@/lib/api/client";
+import { isNotFound } from "@/lib/api/client";
 import { describeError } from "@/lib/api/describe-error";
 import { deleteTask } from "@/lib/api/tasks";
 
@@ -41,7 +41,7 @@ export function useDeleteTask({ isOpen, report, clearNotice, onDeleted, onMissin
     deleteTask(task.id).then(
       () => onDeleted(task),
       (error: unknown) => {
-        if (error instanceof ApiError && error.status === 404) return onMissing(task);
+        if (isNotFound(error)) return onMissing(task);
         const reason = describeError(error);
         if (isOpen(task.id)) {
           tell(task.id, { failure: `Couldn't delete this task. ${reason}` });

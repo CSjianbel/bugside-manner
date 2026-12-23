@@ -21,7 +21,7 @@ export function useNotices() {
     [],
   );
   /** Every notice about one task. Their keys are `<taskId>:<what>`. */
-  const clearTask = useCallback(
+  const clearTaskNotices = useCallback(
     (taskId: string) =>
       setByKey((all) =>
         Object.fromEntries(Object.entries(all).filter(([key]) => !key.startsWith(`${taskId}:`))),
@@ -30,5 +30,5 @@ export function useNotices() {
   );
   const clearNotices = useCallback(() => setByKey({}), []);
 
-  return { notices: Object.values(byKey), report, clearNotice, clearTask, clearNotices };
+  return { notices: Object.values(byKey), report, clearNotice, clearTaskNotices, clearNotices };
 }

@@ -78,7 +78,9 @@ export function TaskSheet({ taskId, label, from, onClose, children }: TaskSheetP
         return;
       }
       if (event.key !== "Tab" || !panel.current) return;
-      const stops = [...panel.current.querySelectorAll<HTMLElement>(FOCUSABLE)];
+      const stops = [...panel.current.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+        (stop) => !stop.matches(":disabled"),
+      );
       const first = stops[0];
       const last = stops.at(-1);
       const at = document.activeElement;

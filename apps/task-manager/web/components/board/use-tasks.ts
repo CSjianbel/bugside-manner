@@ -3,10 +3,15 @@
 import type { ApiTaskResponse, UpdateTaskBodyParsed } from "@task-manager/shared/contracts";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { assignTask, loadTasks, updateTask } from "@/lib/api/tasks";
+import { isNotFound } from "@/lib/api/client";
 import { useResource } from "@/lib/hooks/use-resource";
 
 export type TaskField = keyof UpdateTaskBodyParsed;
-export type SaveOutcome = "saved" | "superseded";
+/**
+ * "superseded": a newer save of the field will say how it went. "gone": the task
+ * was deleted, so the change no longer matters.
+ */
+export type SaveOutcome = "saved" | "superseded" | "gone";
 
 interface Change {
   taskId: string;
@@ -30,9 +35,10 @@ function insertInOrder(items: ApiTaskResponse[], task: ApiTaskResponse) {
  * The team's tasks, with optimistic edits. What the server has confirmed and
  * what is still on its way are kept apart: the board shows one laid over the
  * other, so a failed request is undone by forgetting it, and can't disturb a
- * newer change or another task.
+ * newer change or another task. `onGone` hears of a task that turned out, when
+ * changed, to have been deleted; it must be stable.
  */
-export function useTasks(teamId: string) {
+export function useTasks(teamId: string, onGone: (taskId: string) => void) {
   const load = useCallback(() => loadTasks(teamId), [teamId]);
   const resource = useResource(load);
   const { update } = resource;
@@ -100,8 +106,8 @@ export function useTasks(teamId: string) {
   /**
    * Changes one field. A refused change is undone here, and then either
    * rejects or, if a newer save of the field has started since, resolves
-   * "superseded": that one will say how it went. So does a change to a task that
-   * is gone, as there is nothing left to say about it.
+   * "superseded": that one will say how it went. A change to a task that is
+   * no longer there resolves "gone", and the task leaves the board.
    */
   const apply = useCallback(
     (
@@ -110,7 +116,7 @@ export function useTasks(teamId: string) {
       patch: Change["patch"],
       call: () => Promise<ApiTaskResponse>,
     ): Promise<SaveOutcome> => {
-      if (goneNow.current.has(taskId)) return Promise.resolve("superseded");
+      if (goneNow.current.has(taskId)) return Promise.resolve("gone");
       const change = { taskId, patch };
       const key = `${taskId}:${field}`;
       const version = (versions.current.get(key) ?? 0) + 1;
@@ -132,9 +138,13 @@ export function useTasks(teamId: string) {
           }));
           return "saved";
         } catch (error) {
-          if (versions.current.get(key) !== version || goneNow.current.has(taskId)) {
-            return "superseded";
+          if (goneNow.current.has(taskId)) return "gone";
+          if (isNotFound(error)) {
+            onGone(taskId);
+            drop(taskId);
+            return "gone";
           }
+          if (versions.current.get(key) !== version) return "superseded";
           throw error;
         } finally {
           forget();
@@ -150,7 +160,7 @@ export function useTasks(teamId: string) {
       request.then(settled, settled);
       return request;
     },
-    [update],
+    [update, drop, onGone],
   );
 
   const save = useCallback(

@@ -74,12 +74,12 @@ describe("opening a notification on the same board", () => {
   });
 
   it.each([
-    ["the board still shows", knownNote, brief],
-    ["the board never had", newNote, handed],
-    ["whose sheet is already open", knownNote, brief],
-  ])("says so for a deleted task %s", async (label, note, deleted) => {
+    ["the board still shows", knownNote, brief, false],
+    ["the board never had", newNote, handed, false],
+    ["whose sheet is already open", knownNote, brief, true],
+  ])("says so for a deleted task %s", async (_label, note, deleted, sheetOpen) => {
     const { gateway, user } = await onTheBoard();
-    if (label.includes("already open")) {
+    if (sheetOpen) {
       await user.click(screen.getByRole("button", { name: brief.title }));
       await screen.findByRole("dialog", { name: brief.title });
     }
