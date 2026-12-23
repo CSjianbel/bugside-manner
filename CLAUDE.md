@@ -82,7 +82,7 @@ npm run migrate:dev -w @task-manager/tasks -- --name <name>   # create a migrati
 ```
 
 - **To keep one database up while you rerun tests**, run `npm run with-test-db -- sleep 3600` in the background. It prints `TEST_DB_HOST=… TEST_DB_PORT=…`; put those in front of `npm test -w …`. Stop it when you're done. In a terminal, `npm run with-test-db -- zsh` does the same.
-- **Without a terminal, `migrate:dev` refuses a migration that raises a warning**, such as a new unique column. Create the migration folder yourself, write the SQL with the command below, and review it:
+- **Without a terminal, `migrate:dev` refuses a migration that raises a warning**, such as a new unique column. Write it with the command below, which also creates the folder, and review the SQL:
 
 ```bash
 npm run with-test-db -- npm exec -w @task-manager/tasks -- prisma migrate diff --from-migrations prisma/migrations --to-schema prisma/schema.prisma --script --output prisma/migrations/<timestamp>_<name>/migration.sql
