@@ -17,7 +17,10 @@ A first line of support for any app. An engineer pastes a vague client message; 
 
 ## How to work
 
-- Do one ticket at a time, from `.scratch/support-triage/issues/`. The spec beside them lists the agreed test boundaries. At the end of each ticket, run the tests, tick its boxes, set its status to `done`, summarize what changed and **stop**.
+- Do one ticket at a time per session or agent, from `.scratch/support-triage/issues/`. The spec beside them lists the agreed test boundaries. At the end of each ticket, run the tests, tick its boxes, set its status to `done`, summarize what changed and **stop**.
+- Give each ticket its own branch and git worktree, created from an up-to-date `support-triage`: `git worktree add -b ticket/<NN>-<slug> ../bug-triage-swarm-worktrees/<NN>-<slug> support-triage`. Then run `npm install` and `npm run prisma:generate` in it.
+- Tickets may run in parallel only if their blockers are merged and they don't change the same code. Only one worktree can run the Docker stack at a time (fixed project name and ports).
+- Merge a ticket into `support-triage` only after the user approves it, then remove its worktree and branch.
 - Major design changes go into `docs/plan.md` first and need approval.
 - Explain key design decisions briefly, so they can be defended in an interview.
 - **Never plant bugs or write an answer key** in this repository. That happens outside it. Fixing a real bug, and describing it in a ticket, is fine.
