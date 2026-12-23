@@ -162,7 +162,7 @@ browser → gateway POST /api/auth/login { email, password }
 - **Body** `LoginBody`: `email` (`Email`), `password` (1–1000 chars; no strength rules at login).
 - **200** `AuthServiceResponse`. JWT: HS256, `sub` = userId, `exp` = 7 days, secret `JWT_SECRET`.
 - **Errors**: 400 `VALIDATION_FAILED`; 401 `INVALID_CREDENTIALS`, message `"Email or password is incorrect"`, **identical** for unknown email and wrong password (also run a bcrypt compare against a dummy hash for unknown emails so the timing matches).
-- **Side effects**: logs `login failed` at `warn` (no email, no password) or `login succeeded` (userId).
+- **Side effects**: logs `login failed` at `warn` with a `reason` (`unknown email`, or `wrong password` with the `userId`; no email, no password) or `login succeeded` (userId).
 
 ### `GET /users/:id`
 

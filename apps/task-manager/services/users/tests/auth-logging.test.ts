@@ -33,16 +33,33 @@ describe("auth logging", () => {
     expect(logs.withMessage("login failed")).toEqual([]);
   });
 
-  it.each([
-    ["a wrong password", { ...credentials, password: "wrong-password" }],
-    ["an unknown email", { ...credentials, email: "nobody@example.test" }],
-  ])("logs `login failed` at warn for %s", async (_label, body) => {
+  it("logs a wrong password as the reason, with the account's userId", async () => {
+    const { user } = await registerUser(buildTestApp(prisma).app);
+    const { app, logs } = buildTestApp(prisma);
+
+    await request(app)
+      .post("/auth/login")
+      .send({ ...credentials, password: "wrong-password" })
+      .expect(401);
+
+    expect(logs.withMessage("login failed")).toEqual([
+      expect.objectContaining({ level: "warn", reason: "wrong password", userId: user.id }),
+    ]);
+    expect(logs.withMessage("login succeeded")).toEqual([]);
+  });
+
+  it("logs an unknown email as the reason, without a userId", async () => {
     await registerUser(buildTestApp(prisma).app);
     const { app, logs } = buildTestApp(prisma);
 
-    await request(app).post("/auth/login").send(body).expect(401);
+    await request(app)
+      .post("/auth/login")
+      .send({ ...credentials, email: "nobody@example.test" })
+      .expect(401);
 
-    expect(logs.withMessage("login failed")).toEqual([expect.objectContaining({ level: "warn" })]);
+    const failures = logs.withMessage("login failed");
+    expect(failures).toEqual([expect.objectContaining({ level: "warn", reason: "unknown email" })]);
+    expect(failures[0]).not.toHaveProperty("userId");
     expect(logs.withMessage("login succeeded")).toEqual([]);
   });
 

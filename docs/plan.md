@@ -218,6 +218,7 @@ If the notify call fails, the assignment is still saved. The failure is logged a
 ## 6. Logging and request IDs
 
 - `pino` writes one JSON line per event with `service`, `requestId`, `userId`, `method`, `path`, `status` and `durationMs`.
+- A failed login logs the reason, and the user ID when the account exists. The response never says which it was, so it doesn't reveal who has an account.
 - `AsyncLocalStorage` holds the request ID for the life of each request. The shared HTTP client adds it to every outgoing call automatically, so handler code can't forget it.
 - With these logs, one request can be followed across all services: `docker compose logs | grep <requestId>`. The triage agent does the same through its log tool.
 
