@@ -67,7 +67,7 @@ services:
       - ./db/init:/docker-entrypoint-initdb.d:ro
       - mysql-data:/var/lib/mysql
 
-  # Throwaway database for integration tests (and, later, the triage swarm).
+  # Throwaway database for integration tests.
   # Data lives in memory and is gone when the container stops.
   mysql-test:
     <<: *mysql

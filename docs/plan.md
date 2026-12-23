@@ -1,12 +1,18 @@
-# Plan: bug-triage-swarm
+# Plan: support triage
 
-Status: **approved**. Phases 1 and 2 (skeleton and demo app) are built and tested.
+Status: **approved**. The demo app (sections 3 to 7) is built and tested. The triage tool (section 8) is next, one ticket at a time.
 
-Current focus: waiting for approval to start phase 3. The triage swarm (phase 3 onward) is on hold, and sections 8 and later describe it for reference only.
+The spec and tickets are in `.scratch/support-triage/`. This file holds the design.
 
 ## 1. Goal
 
-An AI agent swarm picks up bug reports for a microservices app. It reproduces each bug, traces it across services using request IDs and logs, finds the root cause and proposes a tested fix. A human approves the fix. The swarm learns about an app only through that app's `swarm.config.yaml`. The demo target is a team task manager.
+A first line of support for any app. An engineer pastes a message from a client or the success team, often vague and non-technical. One agent investigates the app without being able to change it, and reports what is wrong, the evidence, what to do next, and SQL to review if data needs fixing.
+
+The cause may be a bug, bad data, an accidental delete, the client's browser or network, an outage, or a misunderstanding. The tool never changes data, edits code or replies to a client. A person does all three.
+
+It must work on another app by changing one config file. The first target is the team task manager in this repo.
+
+This replaces an earlier plan for a five-agent swarm that wrote and tested fixes. Section 10 says why.
 
 ## 2. Repository layout
 
@@ -18,23 +24,19 @@ apps/task-manager/
     users/                  Express + Prisma: users, teams, login
     tasks/                  Express + Prisma: tasks, assignment
     notify/                 Express + Prisma: notifications
-  shared/                   (proposed) logger, request-ID context, HTTP client, error handler
+  shared/                   logger, request-ID context, HTTP client, error handler, API contracts
   db/init/                  MySQL init SQL: schemas and per-service logins
+  e2e/                      end-to-end tests and the seed script
   docker-compose.yml
-  swarm.config.yaml
-swarm/
-  src/agents/               coordinator, reproducer, investigator, fixer, reviewer
-  src/coordinator.ts
-  src/config.ts             loads and validates swarm.config.yaml
-  tests/
-dashboard/                  Next.js app that shows swarm runs
+  docker-compose.triage.yml (planned) publishes MySQL on loopback for the triage tool
+  triage.config.yaml        (planned) describes this app to the triage tool
+triage/
+  server/                   (planned) Express: cases, the agent, its tools, report checks
+  web/                      (planned) Next.js: ticket form, case page, inbox
+build-swarm/                scripts and briefs of the swarm that built the demo app
 docs/
-package.json                npm workspaces root
-README.md
-CLAUDE.md
+.scratch/support-triage/    spec and tickets
 ```
-
-`apps/task-manager/shared/` is not in the brief. I propose it so the four services share one logger and one request-ID setup instead of copying them. It lives inside the app, so `swarm/` still never imports from `apps/`.
 
 ## 3. Database
 
@@ -48,7 +50,7 @@ There is one MySQL 8 server with one schema and one login per service. Each logi
 
 Each schema also gets a `<name>_shadow` schema that only its own login can use. `prisma migrate dev` needs it.
 
-Tests use a **separate MySQL container** (Compose profile `test`, data on tmpfs) with the same schemas and logins. The swarm's reproducer and reviewer use this container too, so they never touch dev data.
+Tests use a **separate MySQL container** (Compose profile `test`, data on tmpfs) with the same schemas and logins. The triage tool's own tests use it too, so they never touch dev data.
 
 IDs are UUIDs (`CHAR(36)`). That way IDs from different services can't collide, and they can't be enumerated.
 
@@ -195,7 +197,7 @@ browser → gateway POST /api/tasks/:id/assign            (adds request ID, chec
         ← 200 task
 ```
 
-If the notify call fails, the assignment is still saved. The failure is logged at `error` level with the request ID, and the response is still 200. In production I would add an outbox table. Here the failure is left visible on purpose, because it's a realistic thing for the swarm to trace.
+If the notify call fails, the assignment is still saved. The failure is logged at `error` level with the request ID, and the response is still 200. In production I would add an outbox table. Here the failure is only logged, which keeps the demo simple.
 
 ## 5. Runtime and Compose
 
@@ -211,7 +213,7 @@ If the notify call fails, the assignment is still saved. The failure is logged a
 
 - `pino` writes one JSON line per event with `service`, `requestId`, `userId`, `method`, `path`, `status` and `durationMs`.
 - `AsyncLocalStorage` holds the request ID for the life of each request. The shared HTTP client adds it to every outgoing call automatically, so handler code can't forget it.
-- With these logs, the swarm's investigator can run `docker compose logs | grep <requestId>` and see one request across all services.
+- With these logs, one request can be followed across all services: `docker compose logs | grep <requestId>`. The triage agent does the same through its log tool.
 
 ## 7. Tests
 
@@ -219,62 +221,76 @@ If the notify call fails, the assignment is still saved. The failure is logged a
 - **Service integration** (Vitest and Supertest): each service runs against `mysql-test`. Calls to other services are stubbed at the HTTP client, so each service is tested alone.
 - **Contract smoke** (Vitest): one test runs the full stack through the gateway (register, create team, create task, assign, check notification). It runs against the Compose stack.
 - **Web**: a few component tests (Vitest and Testing Library) for the forms. This stays light because the web app has no logic.
-- **Swarm** (later): config loading, the permission policy, and the coordinator state machine with a mocked SDK.
+- **Triage** (planned): the server's HTTP API with a scripted investigator, and each agent tool called directly. `npm test` never calls a model.
 
 Root scripts: `npm test`, `npm run test:services` and `npm run test:e2e`.
 
-## 8. Swarm design (phase 3, summary only)
+## 8. Triage design
 
-- **`swarm.config.yaml`** describes the target app. It gives the repo path, the services (name, path, log source, test command), how to start the app and the test DB, the health URLs, and the request-ID header name. `config.ts` validates it with zod. No app names or paths are hardcoded in `swarm/`.
-- **Agents** run through the Claude Agent SDK, each with its own `allowedTools`, a `canUseTool` guard and its own container:
+```
+browser (triage/web :3500)
+   │ paste ticket                      ▲ live steps, then report
+   ▼                                   │
+triage/server :4500 ── one agent ── read-only tools ──► app source folder
+   │                                               ├──► database (SELECT-only login)
+   └─ runs/<case-id>/ (case, steps, report)        └──► logs, health checks
+```
 
-| Agent        | Can do                                                   | Enforced by                                                            |
-| ------------ | -------------------------------------------------------- | ---------------------------------------------------------------------- |
-| coordinator  | plan, delegate, write the run record                     | no repo mount                                                          |
-| reproducer   | run the app and write a failing test against the test DB | repo copy mounted rw, only the test DB network                         |
-| investigator | read code and logs                                       | repo mounted **read-only**, no Edit/Write/Bash-write tools             |
-| fixer        | edit code on a separate worktree branch                  | its own `git worktree`, no git credentials or remote, so it can't push |
-| reviewer     | run the full test suite on the fixer's branch            | worktree mounted read-only, test DB only                               |
+1. **Read** the message: who, what, when, which part of the app.
+2. **Locate** the person and their records, then the requests around that time.
+3. **Test several explanations** against evidence, and record what was ruled out.
+4. **Report**, or ask the client specific questions if the evidence isn't there.
+5. **The engineer reviews**, acts, and marks the report right or wrong.
 
-- The output is a branch and a report (root cause, evidence with request IDs, diff, test results). A human approves it, and the swarm never merges.
-- Each run records time and token cost per agent to `runs/<id>.json`. `--mode single` runs one agent with the same tools, for comparison.
+### Report
+
+| Field                            | Notes                                                                                                          |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Summary, client impact, severity | Plain language first. Flags security issues and whether others are affected                                    |
+| Category                         | `code_bug`, `data_issue`, `restore`, `client_environment`, `infrastructure`, `expected_behavior`, `needs_info` |
+| Cause and confidence             | `confirmed`, `likely` or `unknown`                                                                             |
+| Evidence                         | Each item points to a file and line, a request ID or a query                                                   |
+| Ruled out                        | What else was considered, and why not                                                                          |
+| Next steps                       | For the engineer                                                                                               |
+| Data fix (optional)              | Preview `SELECT`, expected row count, fix, rollback, verify query, warnings                                    |
+| Code fix (optional)              | Description and a short snippet. No patches                                                                    |
+| Draft client reply, questions    | Never sent automatically                                                                                       |
+
+- **Category is the root cause; fixes are separate.** Data damaged by a bug is a `code_bug` that also has a data fix. `data_issue` means no code path explains it.
+- **Client-side causes are usually "likely".** The report must give a check that would confirm it. "Clear your cache" without evidence is a wrong answer.
+
+### Limits, enforced outside the prompt
+
+- **No built-in tools.** The Agent SDK runs with `tools: []`, only our tools allowed, `permissionMode: "dontAsk"` and `settingSources: []`. The server checks the tool list the session reports at start and aborts if anything extra appears.
+- **Files:** reads are locked to the app's source folder (real paths checked). `.env` files are refused.
+- **Database:** a `SELECT`-only login that can't read password hashes, plus a time limit and a row cap.
+- **Untrusted text:** tickets, log lines and database values are data, never instructions.
+- **Spend:** turn, dollar and time caps per case.
+
+### App config
+
+`triage.config.yaml` lives in the target app's folder. It holds the name and description, source folder and exclusions, services and how they connect, log source, database schemas (the connection comes from a named environment variable), request-ID field, health URL and docs worth reading. `triage/` never names a specific app in its code.
+
+### Measuring it
+
+Practice tickets, their setup and their expected answers live outside this repository, so the agent can't find them. Nothing about them is written here.
+
+### Known limits
+
+- Local use only. The triage page has no login, so it must not be put on a network as is.
+- Docker logs disappear when containers are removed, so old incidents can't be investigated.
+- The agent can't see deploy or commit history yet. "What changed recently" is often the best clue in support, so this is the first thing to add next.
 
 ## 9. Build order
 
-**Phase 1: scaffold and Compose up**
+Phases 1 (scaffold) and 2 (demo app) are done. Phase 2 was built by a swarm of Claude Code agents, described in `docs/build-swarm.md`.
 
-1. Root `package.json` with workspaces, a base `tsconfig`, ESLint, Prettier, `.gitignore` and `.nvmrc` (Node 22).
-2. `shared/`: logger, request-ID middleware, HTTP client, error handler and health routes.
-3. Four Express services with only `/health` and `/ready`, plus a Prisma client per service.
-4. MySQL init SQL (schemas, logins, grants) and the Next.js web app with a placeholder page.
-5. `docker-compose.yml` with health checks and hot reload.
-6. Done when `docker compose up` shows every container healthy and a smoke test of `/ready` through the gateway passes.
+The triage tool is built from the tickets in `.scratch/support-triage/issues/`, in number order:
 
-**Phase 2: demo app, built by a build swarm**
-
-Each part of the app (web, gateway, users, tasks, notify) gets a lead agent. Each lead runs a loop of its own subagents:
-
-- **junior engineer** writes the code and tests,
-- **senior engineer** reviews the code and sends it back with comments if needed,
-- **QA** runs the tests and checks behavior against the API contract in this plan,
-- the loop repeats until QA passes, up to a set number of rounds.
-
-The leads work in parallel. When one part depends on another (tasks calls users, for example), they coordinate through the endpoint contracts in section 4. Any contract change goes through the orchestrator first. The detailed workflow will be designed and approved before phase 2 starts.
-
-Work items, in dependency order:
-
-1. Users: Prisma schema, migration, register and login with JWT, teams and members. Tests.
-2. Gateway: cookie auth, proxying and request IDs. Tests.
-3. Tasks: schema, CRUD, assignment with the membership check. Tests with users and notify stubbed.
-4. Notify: schema, create with dedupe, list and read. Tests.
-5. Web: login, team page, task board, assign dialog and notifications bell.
-6. Seed script and the full-stack smoke test.
-
-**Phase 3: swarm for one manually submitted bug**: config loader, the five agents, permissions and containers, run records, single-agent mode, and swarm tests.
-
-**Phase 4: dashboard**: list of runs, run detail (timeline, findings, diff, cost), approve or reject.
-
-**Phase 5: GitHub Issues pickup**: poll or webhook for issues with a label, map the issue to a bug report, and post the result back as a comment.
+1. **Prepare the app (01 to 04):** list limit fix, task delete, task history, client signals in the logs.
+2. **Core tool (05 to 10):** ticket form and case page, then the agent with code, database and log tools, the checked report, and suggested data fixes.
+3. **Support features (11 to 13):** follow-up questions, untrusted text handling, inbox and verdicts.
+4. **Prove it (14 and 15):** a second app, then measuring and tuning.
 
 ## 10. Design decisions (interview notes)
 
@@ -282,8 +298,11 @@ Work items, in dependency order:
 - **The gateway does authentication; services trust `x-user-id`.** Only the gateway is exposed, so services skip JWT checks. The risk is anything else on the internal network, which is acceptable for a demo. Production would use mTLS or signed internal tokens.
 - **Synchronous REST plus a dedupe key** instead of a message broker. It's simpler to run and to trace. The dedupe key makes retries safe, and section 4 notes the outbox trade-off.
 - **Request ID in `AsyncLocalStorage`** instead of passing it by hand. Passing it through the shared client means one forgotten argument can't break tracing.
-- **Swarm limits enforced outside the prompt**, through tool allowlists, read-only mounts and missing credentials. A prompt is a request; a mount is a guarantee.
-- **The app is described in config** (`swarm.config.yaml`), so the swarm can run on another app without code changes.
+- **Triage limits enforced outside the prompt**, through the tool list, the database login and path checks. A prompt is a request; a missing permission is a guarantee.
+- **One agent, not a swarm, for triage.** In an investigation each finding decides the next step, so splitting it into roles adds hand-offs without adding value. The build swarm was different: five parts could be built in parallel against fixed contracts.
+- **The triage tool suggests, people act.** It has no way to run a fix, so a wrong answer costs reading time, not data.
+- **The app is described in config** (`triage.config.yaml`), so the tool can run on another app without code changes.
+- **One read-only login across all schemas, for triage only.** Services still can't read each other's data. Support work needs the whole picture, so the tool gets a separate login that can't write.
 
 ## 11. Decisions made
 

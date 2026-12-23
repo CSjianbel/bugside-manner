@@ -1,8 +1,8 @@
 # bug-triage-swarm
 
-An AI agent swarm that triages bug reports for a microservices app: it reproduces the bug, traces it across services, finds the root cause and proposes a tested fix for a human to approve.
+A first line of support for any app. Paste a client's message, however vague, and an AI agent investigates the app without being able to change it. It reports the cause, the evidence, what to do next and, if data needs fixing, SQL for an engineer to review and run.
 
-This repository currently contains the **demo target app**, a team task manager, which the swarm will later be tested against. See [`docs/plan.md`](docs/plan.md) for the design and build phases.
+The triage tool is **planned, not built yet**. This repository currently contains its first target, a team task manager. See [`docs/plan.md`](docs/plan.md) for the design.
 
 ## Demo app
 
@@ -49,4 +49,4 @@ npm run test:e2e          # end-to-end tests against the running stack
 
 - [x] Phase 1: skeleton, Docker Compose, health checks, request-ID logging, DB isolation
 - [x] Phase 2: demo app features (users, teams, tasks, notifications, UI), built by a swarm of Claude Code agents (see [`docs/build-swarm.md`](docs/build-swarm.md))
-- [ ] Phase 3+: the triage swarm, dashboard, GitHub Issues pickup
+- [ ] Support triage tool: see [`docs/plan.md`](docs/plan.md) section 8 and the tickets in `.scratch/support-triage/issues/`
