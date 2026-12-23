@@ -51,7 +51,7 @@ There is one MySQL 8 server with one schema and one login per service. Each logi
 
 Each schema also gets a `<name>_shadow` schema that only its own login can use. `prisma migrate dev` needs it. New migrations are created on a throwaway MySQL (section 7), never on the stack's.
 
-Tests use a **separate MySQL container** (Compose profile `test`, data on tmpfs) with the same schemas and logins. The triage tool's own tests use it too, so they never touch dev data.
+Tests never touch dev data. Each run gets a **throwaway MySQL** with the same schemas and logins (section 7). The triage tool's database tests (planned) will use one too.
 
 IDs are UUIDs (`CHAR(36)`). That way IDs from different services can't collide, and they can't be enumerated.
 
@@ -230,7 +230,7 @@ If the notify call fails, the assignment is still saved. The failure is logged a
 - **Web**: a few component tests (Vitest and Testing Library) for the forms. This stays light because the web app has no logic.
 - **Triage**: the server's HTTP API with a scripted investigator, the page with a stubbed API, and each agent tool called directly. The agent itself runs on the real Agent SDK against a fake model API. `npm test` never calls a model.
 
-**Every test run gets its own database.** `npm run with-test-db -- <command>` starts a throwaway MySQL with the stack's image and init script, on a free loopback port and with its data in memory. It runs the command, removes the container and passes on the exit code. A shared test database was simpler, but one branch's migration broke another branch's tests. The wrapper passes only a host and port, and each service adds its own login and schema, so the tests also prove that a service can't use another's tables. `npm test` therefore needs Docker running, but not the stack.
+**Every test run gets its own database.** `npm run with-test-db -- <command>` starts a throwaway MySQL with the stack's image and init script, on a free loopback port and with its data in memory. It runs the command, removes the container and passes on the exit code. A shared test database was simpler, but one branch's migration broke another branch's tests. The wrapper passes only a host and port, and each service adds its own login and schema, so a service that reads another's tables fails its tests. `npm test` therefore needs Docker running, but not the stack.
 
 Root scripts: `npm test`, `npm run test:services`, `npm run test:triage` and `npm run test:e2e`.
 
