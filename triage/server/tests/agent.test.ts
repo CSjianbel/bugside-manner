@@ -1,11 +1,14 @@
 import { query } from "@anthropic-ai/claude-agent-sdk";
 import { join } from "node:path";
 import { pino } from "pino";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createAgentInvestigator, type AgentOptions } from "../src/agent-investigator.js";
 import { openSourceFiles } from "../src/source-files.js";
 import { fakeModel } from "./fake-model.js";
 import { finishedCase, openCase, report, tempDir, testApp, writeFiles } from "./helpers.js";
+
+// Each test starts the real Claude process, whose first start is slow on a busy or new machine.
+vi.setConfig({ testTimeout: 30_000 });
 
 const REPORT = { calls: [{ name: "StructuredOutput", input: report }] };
 const LOOK = { calls: [{ name: "mcp__triage__app_overview", input: {} }] };
