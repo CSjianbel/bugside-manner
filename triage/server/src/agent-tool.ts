@@ -24,8 +24,8 @@ export type AgentTool = {
 };
 
 /**
- * Every tool is made here, so every tool gets its input checked and its result
- * limited. A tool that can say what it left out should still cut its own result
+ * Make every tool with this, so its input is checked and its result is limited.
+ * A tool that can say what it left out should still cut its own result
  * first, and leave room for saying so.
  */
 export function defineTool<Shape extends z.ZodRawShape>(tool: {
@@ -50,11 +50,12 @@ export function defineTool<Shape extends z.ZodRawShape>(tool: {
   };
 }
 
-/** Cuts a text that is too long at its last line break that fits, and says so. */
+/** Cuts a text that is too long, at a line break if it can, and says so. */
 function limit(text: string): string {
   if (text.length <= MAX_RESULT_LENGTH) return text;
   const note = `\n[Cut: this is only the start of ${text.length} characters. Ask for something narrower.]`;
   const room = MAX_RESULT_LENGTH - note.length;
   const lineBreak = text.lastIndexOf("\n", room);
-  return text.slice(0, lineBreak > 0 ? lineBreak : room) + note;
+  // One very long line would leave almost nothing, so that is cut in the middle.
+  return text.slice(0, lineBreak > room / 2 ? lineBreak : room) + note;
 }

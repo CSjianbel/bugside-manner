@@ -36,6 +36,13 @@ describe("every agent tool", () => {
     expect(text).toMatch(/^x{29000,}\n\[Cut: .* of 60000 characters.*\]$/);
   });
 
+  it("keeps the start of a very long line, instead of only the short lines before it", async () => {
+    const { text } = await echo.run({ text: `1 row\n${"x".repeat(60_000)}` });
+
+    expect(text.length).toBeLessThanOrEqual(30_000);
+    expect(text).toMatch(/^1 row\nx{29000,}\n\[Cut: .*\]$/);
+  });
+
   it("cuts an error that is too long, because the agent reads that too", async () => {
     const failing = defineTool({
       name: "failing",

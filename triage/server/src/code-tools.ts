@@ -8,8 +8,8 @@ const MAX_LISTED = 400;
 const MAX_LINES = 400;
 const MAX_MATCHES = 100;
 const MAX_LINE_LENGTH = 500;
-/** The rest of a result is for saying what it shows and how to see more. */
-const MAX_LINES_LENGTH = MAX_RESULT_LENGTH - 5_000;
+/** For all lines in one result. The rest is for saying how to see more. */
+const MAX_SHOWN_LENGTH = MAX_RESULT_LENGTH - 5_000;
 
 const folderInput = z
   .string()
@@ -33,8 +33,10 @@ export function createCodeTools(app: AppConfig): AgentTool[] {
       input: { folder: folderInput },
       async run({ folder }) {
         const files = await listFiles(folder);
+        const about = describeApp(app);
+        const room = MAX_SHOWN_LENGTH - about.length;
         return {
-          text: [describeApp(app), "Files:", ...listOrCount(files)].join("\n"),
+          text: [about, "Files:", ...listOrCount(files, room)].join("\n"),
           step: folder ? `Listed the files in ${folder}` : "Looked at how the app is built",
         };
       },
@@ -109,12 +111,12 @@ export function createCodeTools(app: AppConfig): AgentTool[] {
   ];
 }
 
-/** The first lines that fit in one result, at most `max` of them. */
-function takeFitting(lines: string[], max: number): string[] {
+/** The first lines that fit in `room` characters, at most `max` of them. */
+function takeFitting(lines: string[], max: number, room = MAX_SHOWN_LENGTH): string[] {
   let length = 0;
   const end = lines.findIndex((line, i) => {
     length += line.length + 1;
-    return i >= max || length > MAX_LINES_LENGTH;
+    return i >= max || length > room;
   });
   return end === -1 ? lines : lines.slice(0, end);
 }
@@ -137,15 +139,15 @@ function describeApp({ name, description, services, docs }: AppConfig): string {
 }
 
 /** Every file, or a count for each folder if that would be too long to be useful. */
-function listOrCount(files: string[]): string[] {
-  if (takeFitting(files, MAX_LISTED).length === files.length) return files;
+function listOrCount(files: string[], room: number): string[] {
+  if (takeFitting(files, MAX_LISTED, room).length === files.length) return files;
   const counts = new Map<string, number>();
   for (const file of files) {
     const folder = posix.dirname(file);
     counts.set(folder, (counts.get(folder) ?? 0) + 1);
   }
   const folders = [...counts].map(([folder, count]) => `${folder}/ (${count} files)`);
-  const shown = takeFitting(folders, MAX_LISTED);
+  const shown = takeFitting(folders, MAX_LISTED, room);
   const more = folders.length - shown.length;
   return [
     ...shown,

@@ -8,7 +8,7 @@ import { tempDir, writeFiles } from "./helpers.js";
 const SECRET = "hunter2";
 
 /** A small made-up app on disk, with secrets in and around it. */
-async function bookshop(files: Record<string, string> = {}) {
+async function bookshop(files: Record<string, string> = {}, description = "Sells books online.") {
   const outside = tempDir();
   const root = join(outside, "bookshop");
   writeFiles(root, {
@@ -30,7 +30,7 @@ async function bookshop(files: Record<string, string> = {}) {
 
   const tools = createCodeTools({
     name: "Bookshop",
-    description: "Sells books online.",
+    description,
     services: [
       { name: "shop", folder: "shop", description: "Takes orders.", calls: ["bank"] },
       { name: "bank", folder: "bank", description: "Takes money.", calls: [] },
@@ -83,7 +83,7 @@ describe("app_overview", () => {
     const many = Object.fromEntries(
       Array.from({ length: 401 }, (_, i) => [`${"deep".repeat(25)}-${i}/a.ts`, ""]),
     );
-    const { call } = await bookshop(many);
+    const { call } = await bookshop(many, "Sells books. ".repeat(500));
 
     const { text } = await call("app_overview");
 
