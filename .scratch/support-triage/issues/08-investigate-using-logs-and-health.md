@@ -2,7 +2,7 @@
 
 **What to build:** The agent can find a client's requests around a given time, follow one request through every service, and check whether the app is healthy.
 
-**Blocked by:** 06 (Investigate using the app's code)
+**Blocked by:** 06 (Investigate using the app's code), and 03 (Limit every agent tool's results) in `.scratch/dev-environment/`
 
 **Status:** ready-for-agent
 

@@ -2,7 +2,7 @@
 
 **What to build:** The agent can look up the client's records, and is unable to change anything.
 
-**Blocked by:** 06 (Investigate using the app's code)
+**Blocked by:** 06 (Investigate using the app's code), and 03 (Limit every agent tool's results) in `.scratch/dev-environment/`
 
 **Status:** ready-for-agent
 
@@ -16,4 +16,5 @@
 - [ ] Tests prove that insert, update, delete, schema changes, file export and multiple statements all fail **using the login alone**, without our own checks
 - [ ] Time, row and size limits apply, and the agent is told when results were cut
 - [ ] Each query and its purpose appears in the case steps
+- [ ] The turn limit still leaves room: one trial ticket used 33 of 40 turns with the code tools alone
 - [ ] Typecheck, lint and the full test suite pass

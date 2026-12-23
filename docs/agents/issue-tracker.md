@@ -12,7 +12,8 @@ Issues and specs for this repo live as markdown files in `.scratch/`.
 
 ## In this repo
 
-- The current feature is `.scratch/support-triage/`. Its spec lists the test boundaries already agreed with the user.
+- There are two features: `.scratch/support-triage/` is the product, and `.scratch/dev-environment/` makes working on it more reliable. Each spec lists the test boundaries already agreed with the user.
+- Ticket numbers repeat between the two, so name the feature when you mean a ticket in the other one.
 - When a ticket is finished, tick its boxes and set `**Status:** done`.
 - A ticket can start when every ticket in its "Blocked by" line is `done`.
 - Tickets numbered `L1` to `L5` live in the separate `../triage-lab` repo. To check whether one is done, read only its status in `../triage-lab/.scratch/triage-lab/issues/`. Never open `../triage-lab/docs/cases.md` or anything else there: it holds the answers for the practice cases.

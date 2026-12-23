@@ -2,7 +2,7 @@
 
 **Status:** ready-for-agent
 
-From the retros on support triage tickets 02 and 06, which ran at the same time in two sessions. The test boundaries below are **proposed**, not agreed yet.
+From the retros on support triage tickets 02 and 06, which ran at the same time in two sessions. The test boundaries below are agreed. Tickets: `issues/`.
 
 ## Problem Statement
 
@@ -143,8 +143,7 @@ A good test checks what a person or agent can observe, and survives a rewrite of
 ## Further Notes
 
 - **Suggested order:** test database, then CI, which needs it, then the isolated stack and its browser test. The tool limit can go in parallel. The documents come last.
-- **Merge pull requests 1 and 2 (support triage tickets 02 and 06) before starting.** The browser test deletes a task, which is in 1. The tool limit and the SDK page build on 2. Both edit the plan, and 2 edits `CLAUDE.md` next to a line this work corrects.
-- **Until pull request 1 is merged, one tasks test fails on every other branch** that uses the shared test database, because ticket 02's migration is still in it.
+- **Until test runs have their own database, one tasks test can fail on a branch without ticket 02**, because its migration is still in the shared test database.
 - **Moving the demo app's design overlaps with ticket 16** (rename to Bugside Manner), which edits the same documents. Don't run them at the same time.
 - The build comparison uses port 3307, but from an older starting commit, so these changes don't affect it.
 - Measurements come from single runs on one computer: the end-to-end result from the ticket 02 session, the rest from ticket 06.
