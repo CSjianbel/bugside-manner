@@ -29,8 +29,11 @@ export const TaskResponse = z.object({
 });
 export type TaskResponse = z.infer<typeof TaskResponse>;
 
-/** Ordered by `createdAt` ascending, then `id`. No pagination. */
-export const TaskListResponse = listOf(TaskResponse);
+/**
+ * Ordered by `createdAt` ascending, then `id`. No pagination: over the service's
+ * limit only the newest tasks are returned, and `truncated` is true.
+ */
+export const TaskListResponse = listOf(TaskResponse).extend({ truncated: z.boolean() });
 export type TaskListResponse = z.infer<typeof TaskListResponse>;
 
 /** `GET /tasks?teamId=&status=&assigneeId=`. `teamId` is required. */

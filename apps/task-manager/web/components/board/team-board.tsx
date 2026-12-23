@@ -272,6 +272,11 @@ export function TeamBoard({ teamId }: { teamId: string }) {
         </p>
       ) : (
         <LayoutGroup>
+          {list.truncated && (
+            <p className="mt-4 text-meta text-graphite">
+              This board shows the team&apos;s newest tasks. Some older ones aren&apos;t shown.
+            </p>
+          )}
           <div className="mt-6 grid items-start gap-4 md:grid-cols-3">
             {STATUSES.map((status) => {
               const column = shown.filter((task) => task.status === status);

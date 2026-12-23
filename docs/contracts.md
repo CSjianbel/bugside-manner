@@ -17,8 +17,8 @@ Schema names: `<Verb><Thing>Body` for request bodies, `<Thing>Query` / `<Thing>P
 | Timestamps   | ISO-8601 UTC with `Z` in responses, e.g. `2026-12-15T09:30:00.000Z` (`Timestamp`). Use `toISOString()`.                            |
 | Dates        | `YYYY-MM-DD` (`DateOnly`), used only for `dueDate`.                                                                                |
 | Emails       | trimmed, lowercased, valid, max 255 (`Email`). Stored lowercased.                                                                  |
-| Lists        | Always wrapped: `{ items: [...] }`. The notification list also has `unreadCount`.                                                  |
-| Pagination   | None, except `limit` on notifications. Teams, members and tasks lists are small in this demo.                                      |
+| Lists        | Always wrapped: `{ items: [...] }`. The notification list also has `unreadCount`; the task list also has `truncated`.              |
+| Pagination   | None, except `limit` on notifications. A task list returns at most the newest 500. Teams and members lists are small in this demo. |
 | Unknown keys | Ignored (stripped) in request bodies, except `UpdateTaskBody`, which rejects them (so `assigneeId` can't be sneaked into a PATCH). |
 | Secrets      | No response contains `passwordHash`. The JWT appears only in users → gateway auth responses.                                       |
 | Single items | Returned bare (`TaskResponse`, not `{ task }`). Auth responses are `{ user }` (plus `token` internally).                           |
@@ -222,7 +222,8 @@ browser → gateway POST /api/auth/login { email, password }
 
 - **Auth**: caller + membership of `teamId`.
 - **Query** `ListTasksQuery`: `teamId` (required UUID), `status` (`TODO` | `IN_PROGRESS` | `DONE`, optional), `assigneeId` (UUID, optional).
-- **200** `TaskListResponse`, `createdAt` ascending then `id`.
+- **200** `TaskListResponse` `{ items: TaskResponse[], truncated }`, `createdAt` ascending then `id`.
+- **Limit**: at most 500 tasks. If more match the query, the newest 500 are returned, in the same order, and `truncated` is `true`. Otherwise it is `false`.
 - **Errors**: 400, 401, 404 (not a member / no such team), 502.
 
 ### `POST /tasks`
@@ -328,6 +329,6 @@ Refinements beyond `docs/plan.md`:
 10. **Validation errors carry `z.flattenError` details**; register and add-member conflicts reuse that shape on the `email` field for field-level UI errors.
 11. **Passwords**: 8 chars minimum, 72 bytes maximum at register (bcrypt limit); login only checks presence.
 12. **`myRole` on teams** lets the web show the add-member form only to owners without an extra call.
-13. **No pagination** except `limit` (default 50, max 100) on notifications; `unreadCount` is returned with the list so the bell needs one request per poll.
+13. **No pagination** except `limit` (default 50, max 100) on notifications; `unreadCount` is returned with the list so the bell needs one request per poll. A task list is capped at the newest 500, and `truncated` says when older ones were left out, so the board can tell people instead of hiding them silently.
 14. **Notify returns 201 vs 200** to tell "created" from "deduplicated"; `dedupeKey` and `requestId` are internal and not in responses.
 15. **New tasks are unassigned.** `CreateTaskBody` has no `assigneeId`; the web calls assign afterwards if needed, so every assignment notifies through the same flow.

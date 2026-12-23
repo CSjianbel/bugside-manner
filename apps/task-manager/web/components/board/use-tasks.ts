@@ -13,6 +13,19 @@ interface Change {
   patch: UpdateTaskBodyParsed | { assigneeId: string | null };
 }
 
+/** The API's order: `createdAt`, then `id`. */
+const oldestFirst = (a: ApiTaskResponse, b: ApiTaskResponse) =>
+  Date.parse(a.createdAt) - Date.parse(b.createdAt) || (a.id > b.id ? 1 : -1);
+
+/**
+ * Puts a task where the API would list it. One missing from a truncated list is
+ * older than the rest, so adding it at the end would pass it off as the newest.
+ */
+function insertInOrder(items: ApiTaskResponse[], task: ApiTaskResponse) {
+  const next = items.findIndex((item) => oldestFirst(item, task) > 0);
+  return next === -1 ? [...items, task] : items.toSpliced(next, 0, task);
+}
+
 /**
  * The team's tasks, with optimistic edits. What the server has confirmed and
  * what is still on its way are kept apart: the board shows one laid over the
@@ -44,7 +57,9 @@ export function useTasks(teamId: string) {
   const adopt = useCallback(
     (task: ApiTaskResponse) =>
       update((list) =>
-        list.items.some((item) => item.id === task.id) ? list : { items: [...list.items, task] },
+        list.items.some((item) => item.id === task.id)
+          ? list
+          : { ...list, items: insertInOrder(list.items, task) },
       ),
     [update],
   );
@@ -57,6 +72,7 @@ export function useTasks(teamId: string) {
   const refresh = useCallback(
     (task: ApiTaskResponse) =>
       update((list) => ({
+        ...list,
         items: list.items.map((item) =>
           item.id === task.id &&
           task.teamId === teamId &&
@@ -92,6 +108,7 @@ export function useTasks(teamId: string) {
           const saved = await call();
           // Only the field we sent: the rest of the reply may be older than the screen.
           update((list) => ({
+            ...list,
             items: list.items.map((task) =>
               task.id === taskId
                 ? { ...task, [field]: saved[field], updatedAt: saved.updatedAt }
@@ -137,6 +154,8 @@ export function useTasks(teamId: string) {
     error: resource.status === "error" ? resource.error : undefined,
     reload: resource.reload,
     tasks,
+    /** The team has older tasks that the list left out. */
+    truncated: resource.status === "ready" && resource.data.truncated,
     adopt,
     refresh,
     save,

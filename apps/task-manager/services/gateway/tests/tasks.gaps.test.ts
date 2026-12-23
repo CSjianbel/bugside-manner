@@ -31,7 +31,7 @@ describe("task routes: extra edge cases", () => {
     ["an empty status", `?teamId=${TEAM_ID}&status=`],
     ["an empty assigneeId", `?teamId=${TEAM_ID}&assigneeId=`],
   ])("GET /api/tasks with %s is 400 (not 500) and calls nothing", async (_l, qs) => {
-    const { app, calls } = testApp({ tasks: () => json(200, { items: [] }) });
+    const { app, calls } = testApp({ tasks: () => json(200, { items: [], truncated: false }) });
     const res = await request(app)
       .get(`/api/tasks${qs}`)
       .set("x-request-id", REQUEST_ID)

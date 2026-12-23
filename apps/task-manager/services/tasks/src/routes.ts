@@ -20,7 +20,7 @@ import { requireMember } from "./membership.js";
 import { toTaskResponse } from "./serialize.js";
 import { findTaskForCaller } from "./task-access.js";
 
-/** Upper bound on one list response; a team board never needs more. */
+/** Upper bound on one list response. Past it, the oldest tasks are left out. */
 const MAX_TASKS_PER_LIST = 500;
 
 export type TaskRouteDeps = {
@@ -54,12 +54,18 @@ export function taskRoutes({ log, prisma, users, notify }: TaskRouteDeps): Route
     ]);
     await requireMember(users, teamId, callerId);
 
-    const tasks = await prisma.task.findMany({
+    // Newest first, so the limit cuts off the oldest; then back to display order.
+    // One extra row tells whether anything was left out.
+    const newest = await prisma.task.findMany({
       where: { teamId, status, assigneeId },
-      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-      take: MAX_TASKS_PER_LIST,
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      take: MAX_TASKS_PER_LIST + 1,
     });
-    res.json({ items: tasks.map(toTaskResponse) } satisfies TaskListResponse);
+    const tasks = newest.slice(0, MAX_TASKS_PER_LIST).reverse();
+    res.json({
+      items: tasks.map(toTaskResponse),
+      truncated: newest.length > MAX_TASKS_PER_LIST,
+    } satisfies TaskListResponse);
   });
 
   router.post("/tasks", async (req, res) => {

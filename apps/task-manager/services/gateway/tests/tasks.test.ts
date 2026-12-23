@@ -45,7 +45,7 @@ const ROUTES: Route[] = [
     path: `/api/tasks?teamId=${TEAM_ID}`,
     upstreamPath: `/tasks?teamId=${TEAM_ID}`,
     status: 200,
-    reply: { items: [TASK] },
+    reply: { items: [TASK], truncated: true },
     schema: ApiTaskListResponse,
   },
   {
@@ -214,14 +214,14 @@ describe("GET /api/tasks query", () => {
   };
 
   it("forwards teamId, status and assigneeId, and drops unknown keys", async () => {
-    const { app, calls } = testApp({ tasks: () => json(200, { items: [] }) });
+    const { app, calls } = testApp({ tasks: () => json(200, { items: [], truncated: false }) });
     const res = await send(app, {
       method: "get",
       path: `/api/tasks?teamId=${TEAM_ID}&status=DONE&assigneeId=${OTHER_ID}&creatorId=${USER.id}&limit=5&x=1`,
     });
 
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ items: [] });
+    expect(res.body).toEqual({ items: [], truncated: false });
     expect(calls).toHaveLength(1);
     expect(query(calls)).toEqual({
       path: "/tasks",
@@ -230,7 +230,7 @@ describe("GET /api/tasks query", () => {
   });
 
   it("forwards only teamId when the filters are absent", async () => {
-    const { app, calls } = testApp({ tasks: () => json(200, { items: [] }) });
+    const { app, calls } = testApp({ tasks: () => json(200, { items: [], truncated: false }) });
     await send(app, { method: "get", path: `/api/tasks?teamId=${TEAM_ID}&zzz=1` });
     expect(query(calls)).toEqual({ path: "/tasks", params: { teamId: TEAM_ID } });
   });

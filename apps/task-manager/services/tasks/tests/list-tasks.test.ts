@@ -46,13 +46,13 @@ const ids = (body: { items: { id: string }[] }) => body.items.map((t) => t.id);
 const sortedIds = (rows: { id: string }[]) => rows.map((t) => t.id).sort();
 
 describe("GET /tasks: success", () => {
-  it("returns { items: [] } for a team with no tasks", async () => {
+  it("returns an empty, complete list for a team with no tasks", async () => {
     const { app, teamId, callerId } = setupTeam();
 
     const res = await request(app).get("/tasks").query({ teamId }).set("x-user-id", callerId);
 
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ items: [] });
+    expect(res.body).toEqual({ items: [], truncated: false });
   });
 
   it("returns each task in the TaskResponse shape", async () => {
@@ -86,6 +86,7 @@ describe("GET /tasks: success", () => {
           updatedAt: "2026-04-01T10:00:00.123Z",
         },
       ],
+      truncated: false,
     });
   });
 
@@ -208,7 +209,7 @@ describe("GET /tasks: success", () => {
       .set("x-user-id", callerId);
 
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ items: [] });
+    expect(res.body).toEqual({ items: [], truncated: false });
   });
 
   it("checks membership of the requested team for the caller, and doesn't call notify", async () => {
@@ -223,6 +224,82 @@ describe("GET /tasks: success", () => {
 
     expect(users.calls).toEqual([{ method: "GET", path: membershipPath(teamId, callerId) }]);
     expect(notify.calls).toEqual([]);
+  });
+});
+
+/** Documented in docs/contracts.md §4. */
+const LIST_LIMIT = 500;
+
+/** Inserts `count` tasks a minute apart, and returns their IDs oldest first. */
+async function seedMany(teamId: string, count: number, data: Seed = {}) {
+  const start = Date.parse("2026-04-01T00:00:00.000Z");
+  const rows = Array.from({ length: count }, (_, n) => {
+    const createdAt = new Date(start + n * 60_000);
+    return {
+      title: `Task ${n + 1}`,
+      creatorId: randomUUID(),
+      ...data,
+      id: randomUUID(),
+      teamId,
+      createdAt,
+      updatedAt: createdAt,
+    };
+  });
+  await testPrisma().task.createMany({ data: rows });
+  return rows.map((row) => row.id);
+}
+
+describe("GET /tasks: more tasks than one list can return", () => {
+  it("returns the newest tasks, still oldest first", async () => {
+    const { app, teamId, callerId } = setupTeam();
+    const all = await seedMany(teamId, LIST_LIMIT + 2);
+
+    const res = await request(app).get("/tasks").query({ teamId }).set("x-user-id", callerId);
+
+    expect(res.status).toBe(200);
+    expect(ids(res.body)).toEqual(all.slice(2));
+  });
+
+  it("cuts between tasks made at the same moment by id, as it orders them", async () => {
+    const { app, teamId, callerId } = setupTeam();
+    const [lower, higher] = [randomUUID(), randomUUID()].sort();
+    const createdAt = "2026-03-01T00:00:00.000Z";
+    await seed(teamId, { id: higher, createdAt });
+    await seed(teamId, { id: lower, createdAt });
+    const newer = await seedMany(teamId, LIST_LIMIT - 1);
+
+    const res = await request(app).get("/tasks").query({ teamId }).set("x-user-id", callerId);
+
+    expect(ids(res.body)).toEqual([higher, ...newer]);
+  });
+
+  it("says the list is incomplete only when tasks were left out", async () => {
+    const { app, teamId, callerId } = setupTeam();
+    const list = () => request(app).get("/tasks").query({ teamId }).set("x-user-id", callerId);
+    await seedMany(teamId, LIST_LIMIT);
+
+    const full = await list();
+    expect(full.body.items).toHaveLength(LIST_LIMIT);
+    expect(full.body.truncated).toBe(false);
+
+    await seed(teamId);
+    const over = await list();
+    expect(over.body.items).toHaveLength(LIST_LIMIT);
+    expect(over.body.truncated).toBe(true);
+  });
+
+  it("judges completeness by the filtered list, not by the whole team", async () => {
+    const { app, teamId, callerId } = setupTeam();
+    await seedMany(teamId, LIST_LIMIT + 1, { status: "DONE" });
+    const todo = await seed(teamId, { status: "TODO" });
+
+    const res = await request(app)
+      .get("/tasks")
+      .query({ teamId, status: "TODO" })
+      .set("x-user-id", callerId);
+
+    expect(ids(res.body)).toEqual([todo.id]);
+    expect(res.body.truncated).toBe(false);
   });
 });
 

@@ -52,6 +52,7 @@ import {
   task,
   taskList,
   titleIn,
+  truncatedList,
   venue,
 } from "./helpers/board";
 import { visit } from "./helpers/board-navigation";
@@ -155,6 +156,52 @@ describe("board: loading and showing tasks", () => {
     await userEvent.click(screen.getByRole("button", { name: /try again/i }));
     await loaded();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+});
+
+describe("board: a team with more tasks than the list returns", () => {
+  const olderHidden = () => screen.queryByText(/older ones aren't shown/i);
+
+  it("says older tasks aren't shown, and keeps saying so after a change", async () => {
+    const made = task(9, "Send the invites", { createdAt: "2026-12-16T09:00:00.000Z" });
+    boardGateway(undefined, {
+      [LIST]: () => json(200, truncatedList(brief, venue, invoices)),
+      [CREATE]: () => json(201, made),
+    });
+    renderBoard();
+    await loaded();
+    expect(olderHidden()).toBeInTheDocument();
+
+    await userEvent.type(newTaskInput(), `${made.title}{Enter}`);
+    await waitFor(() => expect(titleIn("todo", made.title)).toBeInTheDocument());
+    await chooseStatus(brief.title, /done/i);
+    await waitFor(() => expect(titleIn("done", brief.title)).toBeInTheDocument());
+
+    expect(olderHidden()).toBeInTheDocument();
+  });
+
+  it("says nothing when every task is on the board", async () => {
+    boardGateway();
+    renderBoard();
+    await loaded();
+    expect(olderHidden()).not.toBeInTheDocument();
+  });
+
+  it("puts an older task opened by link below the newer ones", async () => {
+    const newer = task(6, "Order the banners", { createdAt: "2026-12-14T09:00:00.000Z" });
+    const older = task(7, "Pick a date", { createdAt: "2026-12-01T09:00:00.000Z" });
+    boardGateway([brief, newer, older], {
+      [LIST]: () => json(200, truncatedList(brief, newer)),
+    });
+    visit(`/teams/${TEAM_ID}?task=${older.id}`);
+    renderBoard();
+
+    await waitFor(() => expect(titleIn("todo", older.title)).toBeInTheDocument());
+    const order = cards("todo").map((item) =>
+      [brief, newer, older].map((t) => t.title).find((title) => item.textContent?.includes(title)),
+    );
+    // To do shows the newest on top.
+    expect(order).toEqual([newer.title, brief.title, older.title]);
   });
 });
 

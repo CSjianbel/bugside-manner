@@ -46,7 +46,12 @@ export const MEMBERS = `GET /api/teams/${TEAM_ID}/members`;
 export const PATCH = (t: { id: string }) => `PATCH /api/tasks/${t.id}`;
 export const GET = (t: { id: string }) => `GET /api/tasks/${t.id}`;
 
-export const taskList = (...items: Task[]) => ApiTaskListResponse.parse({ items });
+export const taskList = (...items: Task[]) =>
+  ApiTaskListResponse.parse({ items, truncated: false });
+
+/** The list of a team with more tasks than the service returns: these are the newest. */
+export const truncatedList = (...items: Task[]) =>
+  ApiTaskListResponse.parse({ items, truncated: true });
 
 /** What the service would answer to this PATCH. */
 export function patched(t: Task, call: Call): Task {
