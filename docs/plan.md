@@ -101,6 +101,10 @@ IDs are UUIDs (`CHAR(36)`). That way IDs from different services can't collide, 
 | dueDate     | date                          | nullable                                       |
 | createdAt   | datetime                      |                                                |
 | updatedAt   | datetime                      |                                                |
+| deletedAt   | datetime                      | nullable; set means deleted                    |
+| deletedById | uuid                          | nullable, lives in users_db                    |
+
+Deleting a task is a soft delete: the row stays, with who deleted it and when, and nothing else on it changes (not even `updatedAt`). The API treats a deleted task as if it didn't exist.
 
 Indexes: `(teamId, status)` and `(assigneeId)`.
 
@@ -146,6 +150,7 @@ The gateway:
 | POST   | `/api/tasks`                             | yes  | tasks `POST /tasks`                                            |
 | GET    | `/api/tasks/:id`                         | yes  | tasks `GET /tasks/:id`                                         |
 | PATCH  | `/api/tasks/:id`                         | yes  | tasks `PATCH /tasks/:id` (title, description, status, dueDate) |
+| DELETE | `/api/tasks/:id`                         | yes  | tasks `DELETE /tasks/:id`                                      |
 | POST   | `/api/tasks/:id/assign`                  | yes  | tasks `POST /tasks/:id/assign` `{ assigneeId }`                |
 | GET    | `/api/notifications?unread=true`         | yes  | notify `GET /notifications?userId=`                            |
 | POST   | `/api/notifications/:id/read`            | yes  | notify `POST /notifications/:id/read`                          |
@@ -174,6 +179,7 @@ The gateway:
 | POST   | `/tasks`            | create; checks team membership through the users service         |
 | GET    | `/tasks/:id`        | one task                                                         |
 | PATCH  | `/tasks/:id`        | update fields                                                    |
+| DELETE | `/tasks/:id`        | soft delete; any team member can                                 |
 | POST   | `/tasks/:id/assign` | check that the assignee is a team member, save, then call notify |
 
 ### Notify service (internal only)
@@ -298,6 +304,7 @@ The triage tool is built from the tickets in `.scratch/support-triage/issues/`, 
 - **The gateway does authentication; services trust `x-user-id`.** Only the gateway is exposed, so services skip JWT checks. The risk is anything else on the internal network, which is acceptable for a demo. Production would use mTLS or signed internal tokens.
 - **Synchronous REST plus a dedupe key** instead of a message broker. It's simpler to run and to trace. The dedupe key makes retries safe, and section 4 notes the outbox trade-off.
 - **Request ID in `AsyncLocalStorage`** instead of passing it by hand. Passing it through the shared client means one forgotten argument can't break tracing.
+- **Deleting a task is a soft delete, and there is deliberately no restore button.** The row records who deleted it and when, so support can trace an accidental delete and restore exactly the right rows. Restoring is a support task, reviewed by a person. The cost is that every query has to leave deleted rows out, so one function loads a task for a caller, one changes it, and both skip them.
 - **Triage limits enforced outside the prompt**, through the tool list, the database login and path checks. A prompt is a request; a missing permission is a guarantee.
 - **One agent, not a swarm, for triage.** In an investigation each finding decides the next step, so splitting it into roles adds hand-offs without adding value. The build swarm was different: five parts could be built in parallel against fixed contracts.
 - **The triage tool suggests, people act.** It has no way to run a fix, so a wrong answer costs reading time, not data.

@@ -15,10 +15,11 @@ import type { z } from "zod";
 import { assignTask } from "./assign.js";
 import { requireCaller } from "./caller.js";
 import type { PrismaClient } from "./db.js";
+import { deleteTask } from "./delete.js";
 import { canonicalIds } from "./ids.js";
 import { requireMember } from "./membership.js";
 import { toTaskResponse } from "./serialize.js";
-import { findTaskForCaller } from "./task-access.js";
+import { findTaskForCaller, updateLiveTask } from "./task-access.js";
 
 /** Upper bound on one list response. Past it, the oldest tasks are left out. */
 const MAX_TASKS_PER_LIST = 500;
@@ -57,7 +58,7 @@ export function taskRoutes({ log, prisma, users, notify }: TaskRouteDeps): Route
     // Newest first, so the limit cuts off the oldest; then back to display order.
     // One extra row tells whether anything was left out.
     const newest = await prisma.task.findMany({
-      where: { teamId, status, assigneeId },
+      where: { teamId, status, assigneeId, deletedAt: null },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take: MAX_TASKS_PER_LIST + 1,
     });
@@ -103,14 +104,23 @@ export function taskRoutes({ log, prisma, users, notify }: TaskRouteDeps): Route
     const { task } = await findTaskForCaller({ prisma, users }, id, callerId);
 
     // Prisma leaves `undefined` fields alone and writes `null`.
-    const updated = await prisma.task.update({
-      where: { id },
-      data: { title, description, status, dueDate: dueDate && new Date(dueDate) },
+    const { task: updated } = await updateLiveTask(prisma, id, {
+      title,
+      description,
+      status,
+      dueDate: dueDate && new Date(dueDate),
     });
     if (updated.status !== task.status) {
       log.info({ taskId: id, from: task.status, to: updated.status }, "task status changed");
     }
     res.json(toTaskResponse(updated));
+  });
+
+  router.delete("/tasks/:id", async (req, res) => {
+    const callerId = requireCaller();
+    const { id } = canonicalIds(validate(IdParams, req.params), ["id"]);
+    await deleteTask({ log, prisma, users }, id, callerId);
+    res.status(204).end();
   });
 
   router.post("/tasks/:id/assign", async (req, res) => {

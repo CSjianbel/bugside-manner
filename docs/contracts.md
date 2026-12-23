@@ -116,6 +116,7 @@ Every `/api/*` route is written explicitly; there is no catch-all proxy (so inte
 | POST   | `/api/tasks`                             | session | tasks `POST /tasks`                   | 201 `ApiTaskResponse`               |
 | GET    | `/api/tasks/:id`                         | session | tasks `GET /tasks/:id`                | 200 `ApiTaskResponse`               |
 | PATCH  | `/api/tasks/:id`                         | session | tasks `PATCH /tasks/:id`              | 200 `ApiTaskResponse`               |
+| DELETE | `/api/tasks/:id`                         | session | tasks `DELETE /tasks/:id`             | 204, no body                        |
 | POST   | `/api/tasks/:id/assign`                  | session | tasks `POST /tasks/:id/assign`        | 200 `ApiTaskResponse`               |
 | GET    | `/api/notifications?unread=&limit=`      | session | notify `GET /notifications`           | 200 `ApiNotificationListResponse`   |
 | POST   | `/api/notifications/:id/read`            | session | notify `POST /notifications/:id/read` | 200 `ApiNotificationResponse`       |
@@ -216,7 +217,7 @@ browser → gateway POST /api/auth/login { email, password }
 
 ## 4. Tasks service (internal)
 
-**Membership rule for every endpoint**: the caller must be a member of the task's team, checked with users `GET /teams/:teamId/members/:callerId`. If users says 404, the endpoint answers **404 `NOT_FOUND`** (never 403), so a task's or team's existence isn't revealed. If users fails (5xx/timeout), answer 502 `UPSTREAM_ERROR`.
+**Membership rule for every endpoint**: the caller must be a member of the task's team, checked with users `GET /teams/:teamId/members/:callerId`. If users says 404, the endpoint answers **404 `NOT_FOUND`** (never 403), so a task's or team's existence isn't revealed. A **deleted** task gets that same 404 everywhere and is in no list. If users fails (5xx/timeout), answer 502 `UPSTREAM_ERROR`.
 
 ### `GET /tasks?teamId=&status=&assigneeId=`
 
@@ -246,6 +247,14 @@ browser → gateway POST /api/auth/login { email, password }
 - **200** `TaskResponse` (`updatedAt` advances).
 - **Errors**: 400, 401, 404, 502.
 - **Side effects**: logs `task status changed` with `from` and `to` when the status changes.
+
+### `DELETE /tasks/:id`
+
+- **Auth**: caller + membership. Any member may delete any of the team's tasks.
+- **204**, no body.
+- **Errors**: 400, 401, 404 (no task, already deleted, or not a member), 502.
+- **Side effects**: a soft delete. Sets `deletedAt` and `deletedById` (the caller) and changes nothing else, `updatedAt` included. Neither is in any response. Logs `task deleted` (taskId, teamId). Notifications about the task stay; opening one says the task wasn't found.
+- **No restore**, on purpose: there is no endpoint or button to undo it. Support restores a task in the database.
 
 ### `POST /tasks/:id/assign`
 
@@ -331,4 +340,5 @@ Refinements beyond `docs/plan.md`:
 12. **`myRole` on teams** lets the web show the add-member form only to owners without an extra call.
 13. **No pagination** except `limit` (default 50, max 100) on notifications; `unreadCount` is returned with the list so the bell needs one request per poll. A task list is capped at the newest 500, and `truncated` says when older ones were left out, so the board can tell people instead of hiding them silently.
 14. **Notify returns 201 vs 200** to tell "created" from "deduplicated"; `dedupeKey` and `requestId` are internal and not in responses.
-15. **New tasks are unassigned.** `CreateTaskBody` has no `assigneeId`; the web calls assign afterwards if needed, so every assignment notifies through the same flow.
+15. **Deleting is soft, final for users, and open to every member**, like editing. A deleted task answers 404 rather than 410, so the reply is the same whether or not the task ever existed. If it is deleted while an edit or assignment is under way, that request also gets the 404 and writes nothing.
+16. **New tasks are unassigned.** `CreateTaskBody` has no `assigneeId`; the web calls assign afterwards if needed, so every assignment notifies through the same flow.

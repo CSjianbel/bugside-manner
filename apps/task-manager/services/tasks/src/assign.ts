@@ -9,7 +9,7 @@ import {
 } from "@task-manager/shared";
 import type { PrismaClient } from "./db.js";
 import type { Task } from "./generated/prisma/client.js";
-import { findTaskForCaller } from "./task-access.js";
+import { findTaskForCaller, updateLiveTask } from "./task-access.js";
 
 export type AssignDeps = {
   log: Logger;
@@ -31,26 +31,20 @@ async function requireAssigneeInTeam(users: ServiceClient, teamId: string, assig
 }
 
 /**
- * Saves the new assignee only if it differs from what is stored, and reads the row
- * back in the same transaction. Of several concurrent identical assigns, exactly one
- * gets `changed: true`, so only that one sends a notification. The `updatedAt` read
- * back is the one the dedupe key uses.
+ * Saves the new assignee only if it differs from what is stored. Of several concurrent
+ * identical assigns, exactly one gets `changed: true`, so only that one sends a
+ * notification. The `updatedAt` read back is the one the dedupe key uses.
  */
 async function saveAssignee(prisma: PrismaClient, taskId: string, assigneeId: string | null) {
-  return prisma.$transaction(async (tx) => {
-    const { count } = await tx.task.updateMany({
-      where: {
-        id: taskId,
-        // NULL never matches `not: x` in SQL, so spell it out.
-        ...(assigneeId === null
-          ? { assigneeId: { not: null } }
-          : { OR: [{ assigneeId: null }, { assigneeId: { not: assigneeId } }] }),
-      },
-      data: { assigneeId, updatedAt: new Date() },
-    });
-    const task = await tx.task.findUniqueOrThrow({ where: { id: taskId } });
-    return { task, changed: count > 0 };
-  });
+  return updateLiveTask(
+    prisma,
+    taskId,
+    { assigneeId, updatedAt: new Date() },
+    // NULL never matches `not: x` in SQL, so spell it out.
+    assigneeId === null
+      ? { assigneeId: { not: null } }
+      : { OR: [{ assigneeId: null }, { assigneeId: { not: assigneeId } }] },
+  );
 }
 
 /** Runs the assign flow of docs/contracts.md §4. Returns the task to send back. */

@@ -107,6 +107,31 @@ describe("teams, tasks and notifications", () => {
     expect(done.body.items.map((t: { id: string }) => t.id)).toEqual([taskId]);
   });
 
+  it("deleting a task removes it for everyone, but keeps the notification about it", async () => {
+    const taskId = await createTask(owner, teamId, "Cancel the marquee");
+    await owner.browser.post(`/api/tasks/${taskId}/assign`, { assigneeId: member.id });
+
+    const deleted = await member.browser.delete(`/api/tasks/${taskId}`);
+    expect(deleted.status).toBe(204);
+    expect(deleted.body).toBeUndefined();
+
+    for (const { browser } of [owner, member]) {
+      const list = await browser.get(`/api/tasks?teamId=${teamId}`);
+      expect(list.body.items.map((t: { id: string }) => t.id)).not.toContain(taskId);
+      const attempts = [
+        await browser.get(`/api/tasks/${taskId}`),
+        await browser.patch(`/api/tasks/${taskId}`, { status: "DONE" }),
+        await browser.post(`/api/tasks/${taskId}/assign`, { assigneeId: owner.id }),
+        await browser.delete(`/api/tasks/${taskId}`),
+      ];
+      expect(attempts.map((res) => res.status)).toEqual([404, 404, 404, 404]);
+    }
+    const about = (await notificationsFor(member)).items.map(
+      (n: { payload: { taskId: string } }) => n.payload.taskId,
+    );
+    expect(about).toContain(taskId);
+  });
+
   it("hides the team and its tasks from a non-member", async () => {
     const taskId = await createTask(owner, teamId, "Private plans");
     const { browser } = outsider;
@@ -115,6 +140,7 @@ describe("teams, tasks and notifications", () => {
       await browser.get(`/api/tasks?teamId=${teamId}`),
       await browser.get(`/api/tasks/${taskId}`),
       await browser.patch(`/api/tasks/${taskId}`, { title: "Taken over" }),
+      await browser.delete(`/api/tasks/${taskId}`),
       await browser.post(`/api/tasks/${taskId}/assign`, { assigneeId: outsider.id }),
       await browser.post("/api/tasks", { teamId, title: "Sneaked in" }),
       await browser.get(`/api/teams/${teamId}/members`),

@@ -5,7 +5,9 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { TextField } from "@/components/ui/field";
 import { AssigneePicker, travelId } from "./assignee-picker";
+import { DeleteTask } from "./delete-task";
 import type { AssignOutcome, Handoff } from "./use-assign";
+import type { Deletion } from "./use-delete-task";
 import { STATUS_LABEL, STATUSES } from "./status";
 import { TitleField } from "./title-field";
 import { MAX_LENGTH, useTaskDraft, type DraftOptions } from "./use-task-draft";
@@ -17,6 +19,9 @@ interface TaskEditorProps extends DraftOptions {
   /** This task's handoff, if one was just made. */
   handoff?: Handoff;
   onAssign: (person: ApiTeamMemberResponse | null) => void;
+  deletion: Deletion;
+  onDelete: () => void;
+  onDeclineDelete: () => void;
 }
 
 const label = "font-display text-ui font-semibold";
@@ -33,6 +38,9 @@ export function TaskEditor({
   assignment,
   handoff,
   onAssign,
+  deletion,
+  onDelete,
+  onDeclineDelete,
   ...options
 }: TaskEditorProps) {
   const { task } = options;
@@ -141,6 +149,8 @@ export function TaskEditor({
       <p role="status" className="min-h-5 text-meta text-graphite">
         {draft.note}
       </p>
+
+      <DeleteTask deletion={deletion} onDelete={onDelete} onDecline={onDeclineDelete} />
     </div>
   );
 }

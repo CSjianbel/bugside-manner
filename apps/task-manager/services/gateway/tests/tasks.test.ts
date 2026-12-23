@@ -515,9 +515,60 @@ describe("upstream task responses with extra or wrong fields", () => {
   });
 });
 
+describe("DELETE /api/tasks/:id", () => {
+  const remove = { method: "delete" as const, path: `/api/tasks/${TASK_ID}` };
+  const gone: Responder = () => new Response(null, { status: 204 });
+
+  it("is 204 with no body, passing on the caller and the request ID", async () => {
+    const { app, calls } = testApp({ tasks: gone });
+    const res = await send(app, remove);
+
+    expect(res.status).toBe(204);
+    expect(res.text).toBe("");
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({
+      service: "tasks",
+      method: "DELETE",
+      path: `/tasks/${TASK_ID}`,
+      headers: { "x-user-id": USER.id, "x-request-id": REQUEST_ID },
+    });
+  });
+
+  it("is 401 without a session, without calling tasks", async () => {
+    const { app, calls } = testApp({ tasks: gone });
+    const res = await send(app, remove, "");
+
+    expect(res.status).toBe(401);
+    expect(calls).toHaveLength(0);
+  });
+
+  it("is 400 for a malformed id, without calling tasks", async () => {
+    const { app, calls } = testApp({ tasks: gone });
+    const res = await send(app, { method: "delete", path: "/api/tasks/7" });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe("VALIDATION_FAILED");
+    expect(calls).toHaveLength(0);
+  });
+
+  it("passes a 404 through, and turns a 500 into a 502 that leaks nothing", async () => {
+    const answer = (status: number, code: string) =>
+      testApp({
+        tasks: () => json(status, { error: { code, message: "Made-up message", requestId: "x" } }),
+      }).app;
+
+    const missing = await send(answer(404, "NOT_FOUND"), remove);
+    expect(missing.status).toBe(404);
+    expect(missing.body.error).toMatchObject({ code: "NOT_FOUND", requestId: REQUEST_ID });
+
+    const broken = await send(answer(500, "INTERNAL"), remove);
+    expect(broken.status).toBe(502);
+    expect(broken.text).not.toContain("Made-up message");
+  });
+});
+
 describe("routes that do not exist", () => {
   it.each<[Method, string]>([
-    ["delete", `/api/tasks/${TASK_ID}`],
     ["delete", "/api/tasks"],
     ["patch", "/api/tasks"],
     ["post", `/api/tasks/${TASK_ID}`],

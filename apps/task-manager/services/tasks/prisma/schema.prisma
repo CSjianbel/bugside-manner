@@ -1,6 +1,6 @@
 // tasks service: owns the tasks_db schema.
-// See docs/plan.md §3. teamId, creatorId and assigneeId point at rows in users_db,
-// so they are not foreign keys: membership is checked over REST.
+// See docs/plan.md §3. teamId, creatorId, assigneeId and deletedById point at rows
+// in users_db, so they are not foreign keys: membership is checked over REST.
 
 generator client {
   provider = "prisma-client"
@@ -28,6 +28,9 @@ model Task {
   dueDate     DateTime?  @db.Date
   createdAt   DateTime   @default(now()) @db.DateTime(3)
   updatedAt   DateTime   @updatedAt @db.DateTime(3)
+  // A deleted task keeps its row. Both are set together, and never by the app again.
+  deletedAt   DateTime?  @db.DateTime(3)
+  deletedById String?    @db.Char(36)
 
   @@index([teamId, status])
   @@index([assigneeId])

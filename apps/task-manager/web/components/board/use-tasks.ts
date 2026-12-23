@@ -42,16 +42,29 @@ export function useTasks(teamId: string) {
   /** How many saves of each task field have been started. */
   const versions = useRef(new Map<string, number>());
 
+  /** Tasks the server no longer has. Kept, so a late reply can't bring one back. */
+  const [gone, setGone] = useState<ReadonlySet<string>>(new Set());
+  /** The same, for requests that settle before the next render. */
+  const goneNow = useRef(new Set<string>());
+
   const confirmed = resource.status === "ready" ? resource.data.items : undefined;
   const tasks = useMemo(
     () =>
-      confirmed?.map((task) =>
-        changes
-          .filter((change) => change.taskId === task.id)
-          .reduce((shown, change) => ({ ...shown, ...change.patch }) as ApiTaskResponse, task),
-      ),
-    [confirmed, changes],
+      confirmed
+        ?.filter((task) => !gone.has(task.id))
+        .map((task) =>
+          changes
+            .filter((change) => change.taskId === task.id)
+            .reduce((shown, change) => ({ ...shown, ...change.patch }) as ApiTaskResponse, task),
+        ),
+    [confirmed, changes, gone],
   );
+
+  /** Takes a deleted task off the board. Its edits are dropped without a word. */
+  const drop = useCallback((taskId: string) => {
+    goneNow.current.add(taskId);
+    setGone(new Set(goneNow.current));
+  }, []);
 
   /** Adds a task we learned of another way: just created, or opened by link. */
   const adopt = useCallback(
@@ -87,7 +100,8 @@ export function useTasks(teamId: string) {
   /**
    * Changes one field. A refused change is undone here, and then either
    * rejects or, if a newer save of the field has started since, resolves
-   * "superseded": that one will say how it went.
+   * "superseded": that one will say how it went. So does a change to a task that
+   * is gone, as there is nothing left to say about it.
    */
   const apply = useCallback(
     (
@@ -96,6 +110,7 @@ export function useTasks(teamId: string) {
       patch: Change["patch"],
       call: () => Promise<ApiTaskResponse>,
     ): Promise<SaveOutcome> => {
+      if (goneNow.current.has(taskId)) return Promise.resolve("superseded");
       const change = { taskId, patch };
       const key = `${taskId}:${field}`;
       const version = (versions.current.get(key) ?? 0) + 1;
@@ -117,7 +132,9 @@ export function useTasks(teamId: string) {
           }));
           return "saved";
         } catch (error) {
-          if (versions.current.get(key) !== version) return "superseded";
+          if (versions.current.get(key) !== version || goneNow.current.has(taskId)) {
+            return "superseded";
+          }
           throw error;
         } finally {
           forget();
@@ -154,6 +171,8 @@ export function useTasks(teamId: string) {
     error: resource.status === "error" ? resource.error : undefined,
     reload: resource.reload,
     tasks,
+    gone,
+    drop,
     /** The team has older tasks that the list left out. */
     truncated: resource.status === "ready" && resource.data.truncated,
     adopt,

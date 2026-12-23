@@ -75,6 +75,13 @@ export function taskRoutes({ log, tasks, requireSession }: TaskRouteDeps): Route
     res.json(task satisfies ApiTaskResponse);
   });
 
+  router.delete("/api/tasks/:id", ...requireSession, async (req, res) => {
+    const { id } = parseInput(IdParams, req.params);
+    await tasks.delete(`/tasks/${id}`);
+    log.info({ taskId: id }, "task deleted");
+    res.status(204).end();
+  });
+
   router.post("/api/tasks/:id/assign", ...requireSession, async (req, res) => {
     const { id } = parseInput(IdParams, req.params);
     const input = parseInput(AssignTaskBody, req.body);
