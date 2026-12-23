@@ -46,6 +46,14 @@ describe("loading an app's config", () => {
     });
   });
 
+  it("reads where the database is, without needing its URL yet", async () => {
+    const yaml = `${VALID}database: { urlVariable: SHOP_DB, schemas: [shop_db] }`;
+
+    const app = await loadAppConfig(configFile(yaml));
+
+    expect(app.database).toEqual({ urlVariable: "SHOP_DB", schemas: ["shop_db"] });
+  });
+
   it.each([
     ["a missing field", VALID.replace("name: Bookshop\n", ""), "name:"],
     ["an empty field", VALID.replace("Sells books online.", '""'), "description:"],
@@ -78,6 +86,16 @@ describe("loading an app's config", () => {
       "exclude[0]:",
     ],
     ["two services with one name", VALID.replace("name: stock", "name: shop"), "services[1].name:"],
+    [
+      "a database URL where the name of its variable should be",
+      `${VALID}database: { urlVariable: "mysql://root:pw@db", schemas: [shop_db] }`,
+      "database.urlVariable:",
+    ],
+    [
+      "a database without schemas",
+      `${VALID}database: { urlVariable: SHOP_DB, schemas: [] }`,
+      "database.schemas:",
+    ],
     [
       "an exclusion that leaves the source",
       VALID.replace("[generated]", '["../generated"]'),

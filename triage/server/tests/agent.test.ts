@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { pino } from "pino";
 import { describe, expect, it, vi } from "vitest";
 import { createAgentInvestigator, type AgentOptions } from "../src/agent-investigator.js";
+import type { Database } from "../src/database.js";
 import { openSourceFiles } from "../src/source-files.js";
 import { fakeModel } from "./fake-model.js";
 import { finishedCase, openCase, report, tempDir, testApp, writeFiles } from "./helpers.js";
@@ -117,6 +118,41 @@ describe("an investigation", () => {
 
     expect(view.usage).toMatchObject({ inputTokens: 200, outputTokens: 100 });
     expect(view.usage!.costUsd).toBeGreaterThan(0);
+  });
+});
+
+describe("an investigation of an app with a database", () => {
+  const database: Database = {
+    listColumns: async () => [
+      { table: "shop_db.Order", name: "id", type: "int", nullable: false, key: "PRI" },
+    ],
+    query: async (sql) => {
+      if (sql.includes("nickname")) throw new Error("Unknown column 'nickname'");
+      return { columns: ["id"], rows: ["[7]"], hasMore: false };
+    },
+  };
+  const ask = (purpose: string, sql: string) => ({
+    calls: [{ name: "mcp__triage__query_database", input: { purpose, sql } }],
+  });
+
+  it("lets the agent query it, and shows each query and its purpose, also when it fails", async () => {
+    const answers = [
+      { calls: [{ name: "mcp__triage__database_schema", input: {} }] },
+      ask("to find the order", "SELECT id FROM shop_db.Order"),
+      ask("to find the client", "SELECT nickname FROM shop_db.Order"),
+      REPORT,
+    ];
+    const view = await runCase((n) => answers[n - 1], { database });
+
+    expect(view.error).toBeUndefined();
+    expect(view.steps.map((s) => s.text)).toEqual([
+      "Looked at the database schema: 1 table",
+      "Queried the database to find the order: SELECT id FROM shop_db.Order (1 row)",
+      "Failed: The query to find the client failed. Unknown column 'nickname'\nThe query: SELECT nickname FROM shop_db.Order",
+      "Wrote the report",
+    ]);
+    expect(view.requests[1]).toContain("shop_db.Order: id int PRI");
+    expect(view.requests[2]).toContain("[7]");
   });
 });
 

@@ -1,0 +1,15 @@
+# Lets the support triage tool reach MySQL. Use it on top of docker-compose.yml:
+#
+#   npm run triage:db      # from the repo root; also creates the read-only login
+#
+# This is the only thing that publishes MySQL to the host, and only on loopback.
+# `npm run dev` starts MySQL without it again.
+
+services:
+  mysql:
+    environment:
+      # The password that db/triage-login.sh gives the login.
+      TRIAGE_DB_PASSWORD: ${TRIAGE_DB_PASSWORD:-triage_dev_pw}
+    ports:
+      # Not 3306, which a MySQL on the host may already use.
+      - "127.0.0.1:3307:3306"

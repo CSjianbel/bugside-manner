@@ -38,3 +38,9 @@ services:
 docs:
   - shared/src/contracts/gateway.ts
   - shared/src/contracts/tasks.ts
+
+database:
+  # The environment variable that holds the connection URL. Never put the URL here: it has a password.
+  # `npm run triage:db` creates the read-only login, and `npm run dev:triage` sets the variable.
+  urlVariable: TRIAGE_DATABASE_URL
+  schemas: [users_db, tasks_db, notify_db]

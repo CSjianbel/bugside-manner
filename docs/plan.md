@@ -26,13 +26,14 @@ apps/task-manager/
     notify/                 Express + Prisma: notifications
   shared/                   logger, request-ID context, HTTP client, error handler, API contracts
   db/init/                  MySQL init SQL: schemas and per-service logins
+  db/triage-login.sh        creates the triage tool's read-only login
   e2e/                      end-to-end tests and the seed script
   testing/                  with-test-db: a throwaway MySQL per test run
   docker-compose.yml
-  docker-compose.triage.yml (planned) publishes MySQL on loopback for the triage tool
+  docker-compose.triage.yml publishes MySQL on loopback for the triage tool
   triage.config.yaml        describes this app to the triage tool
 triage/
-  server/                   Express: cases, live updates, the agent and its code tools; (planned) more tools, report checks
+  server/                   Express: cases, live updates, the agent, its code and database tools; (planned) log tools, report checks
   web/                      Next.js: ticket form, case page; (planned) inbox
 build-swarm/                scripts and briefs of the swarm that built the demo app
 docs/
@@ -51,7 +52,7 @@ There is one MySQL 8 server with one schema and one login per service. Each logi
 
 Each schema also gets a `<name>_shadow` schema that only its own login can use. `prisma migrate dev` needs it. New migrations are created on a throwaway MySQL (section 7), never on the stack's.
 
-Tests never touch dev data. Each run gets a **throwaway MySQL** with the same schemas and logins (section 7). The triage tool's database tests (planned) will use one too.
+Tests never touch dev data. Each run gets a **throwaway MySQL** with the same schemas and logins (section 7). The triage tool's database tests use one too.
 
 IDs are UUIDs (`CHAR(36)`). That way IDs from different services can't collide, and they can't be enumerated.
 
@@ -209,7 +210,7 @@ If the notify call fails, the assignment is still saved. The failure is logged a
 ## 5. Runtime and Compose
 
 - Services: `mysql`, `users`, `tasks`, `notify`, `gateway`, `web`.
-- **Only `web` (3000) and `gateway` (4000) publish host ports.** Everything else is reachable only on the Compose network. To inspect the DB, use `docker compose exec mysql mysql …`.
+- **Only `web` (3000) and `gateway` (4000) publish host ports.** Everything else is reachable only on the Compose network. The one exception is `docker-compose.triage.yml`, which `npm run triage:db` adds to publish MySQL on loopback (3307). To inspect the DB, use `docker compose exec mysql mysql …`.
 - Hot reload: dependencies are installed into the image at build time. Only source folders (`src/`, `prisma/`, `shared/src/`, `web/app/`) are bind-mounted, so Linux `node_modules` never mixes with macOS ones. `tsx watch` restarts a service when its code changes, and `next dev` reloads the web app. After changing a `package.json`, run `docker compose up --build`.
 - Logs go to stdout as JSON; read them with `docker compose logs`. There is no log aggregation stack (decided against Loki and Grafana).
 - Every container has a `healthcheck`: services hit `/ready` and MySQL runs `mysqladmin ping`. `depends_on: condition: service_healthy` sets the startup order: mysql, then users, tasks and notify, then gateway, then web.
@@ -276,9 +277,10 @@ triage/server :4500 ── one agent ── read-only tools ──► app source
 - **Nothing from the engineer's computer.** `settingSources: []` skips settings and `CLAUDE.md` files, but not claude.ai connectors or auto memory, so those are switched off separately. `verbatimPrompts: true` matters most: without it, a ticket that contains `@/some/file` puts that file in the prompt, even with no tools. Tests run the real SDK against a fake model API to prove all of this except the memory and connector switches.
 - **Files:** the agent can only open a path that walking the source folder found. The walk skips links, `.env` files and exclusions, so `..` and absolute paths never match anything.
 - **Result size:** no tool result or error is longer than 30,000 characters, and it says when it was cut. `defineTool` applies the limit, so a new tool made with it needs no extra code. Tools still cut in their own way first, to say how to see the rest. The SDK would swap a larger one for a preview and a file the agent can't open.
-- **Database:** a `SELECT`-only login that can't read password hashes, plus a time limit and a row cap.
+- **Database:** a `SELECT`-only login that can't read password hashes. Tests prove what it can't do with a plain MySQL client, so none of our own checks are involved. On top of that, a query stops after 10 seconds (it is ended on the server too), 100 rows or 25,000 characters, and the agent is told what was cut. Each query has its own connection, so nothing it sets or locks is left for the next.
+- **The one thing a `SELECT`-only login can still change is its own password**, because MySQL allows that to every login. The tool's sessions are read-only, which blocks it.
 - **Untrusted text:** tickets, log lines and database values are data, never instructions.
-- **Spend:** turn, dollar and time caps per run. What a run used is saved, also when it hits a cap.
+- **Spend:** caps of 60 turns, $2 and 10 minutes per run. What a run used is saved, also when it hits a cap.
 
 ### App config
 
@@ -322,6 +324,8 @@ The triage tool is built from the tickets in `.scratch/support-triage/issues/`, 
 - **The triage server accepts only its own page.** It has no login, so it listens on loopback and checks two headers: `Origin` stops other websites, and `Host` stops a hostile domain that resolves to this computer (DNS rebinding).
 - **The triage page looks like a paper triage tag.** The client's message is on the tag and the strip at its foot shows the state of the run. Amber and green mean run state and nothing else, and red means something went wrong. The tokens are in `triage/web/app/globals.css`.
 - **One read-only login across all schemas, for triage only.** Services still can't read each other's data. Support work needs the whole picture, so the tool gets a separate login that can't write.
+- **The triage login is granted table by table.** MySQL can't take one column out of a schema-wide grant, so hiding the password hash means naming what is allowed. The cost is running the script again after a migration adds a table. The gain is that a new table can't be read until someone grants it. The script stops if a column it must hide is missing, because it may have been renamed.
+- **The query time limit is ours, not MySQL's.** `MAX_EXECUTION_TIME` can be raised by a hint inside the query. So the server keeps the time and ends the query with `KILL` from a second connection; closing the first one would leave it running.
 
 ## 11. Decisions made
 
