@@ -74,3 +74,17 @@ docker compose down -v                        # stop and wipe the dev database
 - Throw `HttpError(status, code, message)` for expected errors. The shared error handler returns `{ error: { code, message, requestId } }`.
 - Prisma 7: the connection URL is in `prisma.config.ts`, the client is generated to `src/generated/prisma` (gitignored), and `src/db.ts` connects through the MariaDB adapter.
 - After changing a `package.json`, rebuild the containers with `docker compose up --build`.
+
+## Agent skills
+
+### Issue tracker
+
+Local markdown files under `.scratch/<feature>/`. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five default labels, plus `done` for finished tickets. These label our own work tickets; they are not part of the support triage tool. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: one `GLOSSARY.md` and `docs/adr/` at the root, created when first needed. See `docs/agents/domain.md`.
