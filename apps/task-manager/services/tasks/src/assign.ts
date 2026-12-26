@@ -9,7 +9,7 @@ import {
 } from "@task-manager/shared";
 import type { PrismaClient } from "./db.js";
 import type { Task } from "./generated/prisma/client.js";
-import { findTaskForCaller, updateLiveTask } from "./task-access.js";
+import { changeTask, findTaskForCaller } from "./task-access.js";
 
 export type AssignDeps = {
   log: Logger;
@@ -30,23 +30,6 @@ async function requireAssigneeInTeam(users: ServiceClient, teamId: string, assig
   }
 }
 
-/**
- * Saves the new assignee only if it differs from what is stored. Of several concurrent
- * identical assigns, exactly one gets `changed: true`, so only that one sends a
- * notification. The `updatedAt` read back is the one the dedupe key uses.
- */
-async function saveAssignee(prisma: PrismaClient, taskId: string, assigneeId: string | null) {
-  return updateLiveTask(
-    prisma,
-    taskId,
-    { assigneeId, updatedAt: new Date() },
-    // NULL never matches `not: x` in SQL, so spell it out.
-    assigneeId === null
-      ? { assigneeId: { not: null } }
-      : { OR: [{ assigneeId: null }, { assigneeId: { not: assigneeId } }] },
-  );
-}
-
 /** Runs the assign flow of docs/contracts.md §4. Returns the task to send back. */
 export async function assignTask(
   { log, prisma, users, notify }: AssignDeps,
@@ -59,8 +42,13 @@ export async function assignTask(
 
   if (assigneeId !== null) await requireAssigneeInTeam(users, task.teamId, assigneeId);
 
-  const { task: saved, changed } = await saveAssignee(prisma, taskId, assigneeId);
-  if (!changed) return saved; // a concurrent identical assign won; it sends the notification
+  const { task: saved, changes } = await changeTask(prisma, {
+    taskId,
+    actorId: callerId,
+    update: { assigneeId },
+  });
+  // A concurrent identical assign won. Only that one sends a notification.
+  if (!changes.assigneeId) return saved;
 
   log.info({ taskId, teamId: saved.teamId, assigneeId }, "task assigned");
 

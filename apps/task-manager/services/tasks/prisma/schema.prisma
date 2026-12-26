@@ -32,6 +32,31 @@ model Task {
   deletedAt   DateTime?  @db.DateTime(3)
   deletedById String?    @db.Char(36)
 
+  history TaskHistory[]
+
   @@index([teamId, status])
   @@index([assigneeId])
+}
+
+enum TaskAction {
+  CREATED
+  UPDATED
+  DELETED
+}
+
+// One entry per change to a task, saved with it. Only ever added to: the app never
+// changes or deletes an entry, and the foreign key keeps the task it describes.
+model TaskHistory {
+  id        BigInt     @id @default(autoincrement()) // also the order of the changes
+  taskId    String     @db.Char(36)
+  action    TaskAction
+  // Changed fields only: { "status": { "from": "TODO", "to": "DONE" } }
+  changes   Json
+  actorId   String     @db.Char(36) // lives in users_db, so no FK
+  requestId String     @db.VarChar(64)
+  createdAt DateTime   @default(now()) @db.DateTime(3)
+
+  task Task @relation(fields: [taskId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([taskId])
 }

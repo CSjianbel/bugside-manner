@@ -19,7 +19,7 @@ import { deleteTask } from "./delete.js";
 import { canonicalIds } from "./ids.js";
 import { requireMember } from "./membership.js";
 import { toTaskResponse } from "./serialize.js";
-import { findTaskForCaller, updateLiveTask } from "./task-access.js";
+import { changeTask, createTask, findTaskForCaller } from "./task-access.js";
 
 /** Upper bound on one list response. Past it, the oldest tasks are left out. */
 const MAX_TASKS_PER_LIST = 500;
@@ -77,14 +77,12 @@ export function taskRoutes({ log, prisma, users, notify }: TaskRouteDeps): Route
     );
     await requireMember(users, teamId, callerId);
 
-    const task = await prisma.task.create({
-      data: {
-        teamId,
-        title,
-        description,
-        dueDate: dueDate ? new Date(dueDate) : null,
-        creatorId: callerId,
-      },
+    const task = await createTask(prisma, {
+      teamId,
+      title,
+      description,
+      dueDate: dueDate ? new Date(dueDate) : null,
+      creatorId: callerId,
     });
     log.info({ taskId: task.id, teamId }, "task created");
     res.status(201).json(toTaskResponse(task));
@@ -101,19 +99,20 @@ export function taskRoutes({ log, prisma, users, notify }: TaskRouteDeps): Route
     const callerId = requireCaller();
     const { id } = canonicalIds(validate(IdParams, req.params), ["id"]);
     const { title, description, status, dueDate } = validate(UpdateTaskBody, req.body);
-    const { task } = await findTaskForCaller({ prisma, users }, id, callerId);
+    await findTaskForCaller({ prisma, users }, id, callerId);
 
-    // Prisma leaves `undefined` fields alone and writes `null`.
-    const { task: updated } = await updateLiveTask(prisma, id, {
-      title,
-      description,
-      status,
-      dueDate: dueDate && new Date(dueDate),
+    const { task, changes } = await changeTask(prisma, {
+      taskId: id,
+      actorId: callerId,
+      update: {
+        title,
+        description,
+        status,
+        dueDate: typeof dueDate === "string" ? new Date(dueDate) : dueDate,
+      },
     });
-    if (updated.status !== task.status) {
-      log.info({ taskId: id, from: task.status, to: updated.status }, "task status changed");
-    }
-    res.json(toTaskResponse(updated));
+    if (changes.status) log.info({ taskId: id, ...changes.status }, "task status changed");
+    res.json(toTaskResponse(task));
   });
 
   router.delete("/tasks/:id", async (req, res) => {

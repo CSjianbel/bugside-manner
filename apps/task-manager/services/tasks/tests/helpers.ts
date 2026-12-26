@@ -108,9 +108,10 @@ export function newTeamId() {
   return id;
 }
 
-/** Deletes only the tasks of teams made by `newTeamId`, then disconnects. */
+/** Deletes only the tasks of teams made by `newTeamId`, and their history, then disconnects. */
 export async function cleanUp() {
   if (!prisma) return;
+  await prisma.taskHistory.deleteMany({ where: { task: { teamId: { in: teamIds } } } });
   await prisma.task.deleteMany({ where: { teamId: { in: teamIds } } });
   await prisma.$disconnect();
   prisma = undefined;
