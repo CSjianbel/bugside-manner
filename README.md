@@ -37,7 +37,7 @@ npm run triage:db    # needs Docker, and the app to have been started once
 npm run dev:triage   # open http://localhost:3500
 ```
 
-`triage:db` publishes the app's MySQL on `127.0.0.1:3307` and creates a login for the agent that can only read, and can't read password hashes. Run it again after a migration that adds a table, and after `npm run dev`, which stops publishing MySQL. Without it the agent still reads the code, and the case shows that the database couldn't be reached.
+`triage:db` publishes the app's MySQL on `127.0.0.1:3307` and creates a login for the agent that can only read, and can't read password hashes. Run it again after a migration that adds a table or a column, and after `npm run dev`, which stops publishing MySQL. Without it the agent still reads the code, and the case shows that the database couldn't be reached.
 
 - **Each case uses your plan's limits, or costs money with an API key.** If the key is set, it is used even when you have a plan. A run stops at 60 turns, about $2 or 10 minutes, whichever comes first. What it used is saved with the case.
 - The Agent SDK doesn't read `.env` files, so the key has to be in the environment.

@@ -1,11 +1,11 @@
 import { createConnection, type Connection } from "mysql2";
 import type { DatabaseConfig } from "./app-config.js";
-import { MAX_RESULT_LENGTH } from "./agent-tool.js";
+import { MAX_SHOWN_LENGTH } from "./agent-tool.js";
 
 const MAX_ROWS = 100;
 const MAX_VALUE_LENGTH = 500;
-/** For all rows in one result. The rest is for the column names and what was left out. */
-const MAX_SHOWN_LENGTH = MAX_RESULT_LENGTH - 5_000;
+/** What one call may receive from MySQL before anything is cut. */
+const MAX_BYTES = 20_000_000;
 const MAX_SECONDS = 10;
 const LOOPBACK = ["127.0.0.1", "localhost", "[::1]"];
 
@@ -40,48 +40,55 @@ export function openDatabase(
 ): Database {
   const options = readUrl(urlVariable, env[urlVariable]);
 
-  /** Connects, does the work within the time limit, and leaves nothing running. */
-  async function use<T>(work: (connection: Connection) => Promise<T>): Promise<T> {
-    const connection = await connect();
+  /**
+   * Does the work on a connection of its own. Ends with an error when the time
+   * is up or the connection breaks, whatever the work is waiting for.
+   */
+  async function onConnection<T>(work: (connection: Connection) => Promise<T>): Promise<T> {
+    const connection = createConnection(options);
     let timer: NodeJS.Timeout | undefined;
-    const timeUp = new Promise<never>((_resolve, reject) => {
-      const error = new Error(`It was stopped after ${seconds} seconds. Ask for less at once.`);
-      timer = setTimeout(() => reject(error), seconds * 1000);
+    const failed = new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(
+        () => reject(new Error(`No answer within ${seconds} seconds.`)),
+        seconds * 1000,
+      );
+      // Without a listener, a connection that breaks would end the whole server.
+      connection.on("error", reject);
     });
     try {
-      return await Promise.race([work(connection), timeUp]);
+      return await Promise.race([work(connection), failed]);
     } finally {
       clearTimeout(timer);
-      await stopQuery(connection.threadId);
       connection.destroy();
     }
   }
 
-  async function connect(): Promise<Connection> {
-    const connection = createConnection({ ...options, connectTimeout: seconds * 1000 });
-    // Without a listener, a connection that breaks would end the whole server.
-    connection.on("error", () => {});
+  /** Does the work in a read-only session, and leaves nothing running on the server. */
+  async function use<T>(work: (connection: Connection) => Promise<T>): Promise<T> {
+    let session: number | undefined;
     try {
-      // Every MySQL login may change its own password. A read-only session may not.
-      await connection.promise().query("SET SESSION TRANSACTION READ ONLY");
-      return connection;
+      return await onConnection(async (connection) => {
+        // Every MySQL login may change its own password. A read-only session may not.
+        await connection.promise().query("SET SESSION TRANSACTION READ ONLY");
+        session = connection.threadId;
+        return Promise.race([work(connection), tooMuchData(connection)]);
+      });
     } catch (err) {
-      connection.destroy();
+      if (session) throw err;
       const { code, message } = err as NodeJS.ErrnoException;
       throw new Error(`The database could not be reached: ${message || code}`, { cause: err });
+    } finally {
+      if (session) await endSession(session);
     }
   }
 
-  /** MySQL doesn't notice that a client has gone until it has rows to send. */
-  async function stopQuery(threadId: number) {
-    const connection = await connect().catch(() => undefined);
-    // It fails if the query had ended, which is just as good.
-    await connection
-      ?.promise()
-      .query(`KILL ${threadId}`)
-      .catch(() => {});
-    connection?.destroy();
-  }
+  /**
+   * MySQL doesn't notice that a client has gone until it has rows to send, so a
+   * slow query would run on. If the session has already ended this fails, which
+   * is just as good.
+   */
+  const endSession = (id: number) =>
+    onConnection((connection) => connection.promise().query(`KILL ${id}`)).catch(() => {});
 
   return {
     listColumns: () =>
@@ -105,17 +112,33 @@ export function openDatabase(
   };
 }
 
-/** Reads row by row, so a huge result is never held in memory. */
+/** Rejects once a connection has received too much. A single row can be gigabytes. */
+function tooMuchData(connection: Connection): Promise<never> {
+  // The driver has this, but its types leave it out.
+  const { stream } = connection as unknown as { stream: NodeJS.ReadableStream };
+  return new Promise((_resolve, reject) => {
+    let received = 0;
+    stream.on("data", (data: Buffer) => {
+      received += data.length;
+      if (received > MAX_BYTES) reject(new Error("The result is too large. Select less of it."));
+    });
+  });
+}
+
+/** Reads row by row and stops at the limits, so later rows are never read. */
 async function readRows(connection: Connection, sql: string): Promise<QueryResult> {
   let columns: string[] = [];
   const rows: string[] = [];
   let length = 0;
   const stream = connection
     .query(sql)
-    .on("fields", (fields: { name: string }[]) => (columns = fields.map(({ name }) => name)))
+    .on("fields", (fields?: { name: string }[]) => {
+      columns = fields?.map(({ name }) => name) ?? [];
+    })
     .stream({ highWaterMark: 1 });
   for await (const values of stream) {
-    const row = JSON.stringify((values as unknown[]).map(showValue));
+    if (!Array.isArray(values)) throw new Error("It returned no rows to read. Leave out INTO.");
+    const row = JSON.stringify(values.map(showValue));
     length += row.length + 1;
     // The first row is always shown, however long it is.
     if (rows.length === MAX_ROWS || (rows.length > 0 && length > MAX_SHOWN_LENGTH)) {

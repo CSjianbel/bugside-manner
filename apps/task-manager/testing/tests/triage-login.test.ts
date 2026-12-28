@@ -28,8 +28,8 @@ const connectAs = (user: string, password: string, options: ConnectionOptions = 
 const asTriage = (options?: ConnectionOptions) => connectAs("triage_ro", PASSWORD, options);
 
 /** Runs the script the way `npm run triage:db` does: inside the MySQL container. */
-function createLogin() {
-  const args = ["exec", "-i", "-e", `TRIAGE_DB_PASSWORD=${PASSWORD}`, TEST_DB_CONTAINER!, "bash"];
+function createLogin(password = PASSWORD) {
+  const args = ["exec", "-i", "-e", `TRIAGE_DB_PASSWORD=${password}`, TEST_DB_CONTAINER!, "bash"];
   const { status, stdout, stderr } = spawnSync("docker", args, { input: SCRIPT, encoding: "utf8" });
   return { status, output: stdout + stderr };
 }
@@ -171,6 +171,15 @@ describe("running the script again", () => {
     } finally {
       await root.query("DROP TABLE tasks_db.Added");
     }
+  });
+
+  it.each(["it's", "back\\slash"])("refuses a password it can't quote: %s", async (password) => {
+    const { status, output } = createLogin(password);
+
+    expect(status).not.toBe(0);
+    expect(output).toContain("TRIAGE_DB_PASSWORD");
+    // The login that was there still works.
+    await (await asTriage()).end();
   });
 
   it("refuses when a column it must hide is gone, because the hash may have a new name", async () => {

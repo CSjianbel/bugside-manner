@@ -19,8 +19,8 @@
 - [x] The turn limit still leaves room: one trial ticket used 33 of 40 turns with the code tools alone
 - [x] Typecheck, lint and the full test suite pass
 
-## Notes
+## Comments
 
 - **Turn limit:** raised from 40 to 60, because the agent now has more to look at. The instructions also ask it to do independent lookups in one turn. One trial with a made-up ticket about two problems, using code and database, took 29 turns, $0.44 and 44 seconds.
 - **A `SELECT`-only login can change its own password.** MySQL allows that to every login. The tool's sessions are read-only, which blocks it.
-- **A migration that adds a table needs `npm run triage:db` again.** Until then the agent can't read the new table.
+- **A migration that adds a table or a column needs `npm run triage:db` again.** Until then the agent may not be able to read it.

@@ -1,5 +1,6 @@
 import { createConnection, type Connection } from "mysql2/promise";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { connect, createServer, type AddressInfo } from "node:net";
+import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import { createDatabaseTools } from "../src/database-tools.js";
 import { openDatabase } from "../src/database.js";
 
@@ -51,6 +52,24 @@ afterAll(async () => {
 function open(url = READER, seconds?: number) {
   const config = { urlVariable: URL_VARIABLE, schemas: [SCHEMA] };
   return openDatabase(config, { [URL_VARIABLE]: url }, seconds);
+}
+
+/** A database that stops answering once it is sent a certain text. Returns the URL to use. */
+async function goesSilentAt(text: string): Promise<string> {
+  const server = createServer((client) => {
+    const upstream = connect(Number(TEST_DB_PORT), TEST_DB_HOST);
+    let silent = false;
+    client.on("data", (data) => {
+      silent ||= data.includes(text);
+      if (!silent) upstream.write(data);
+    });
+    upstream.on("data", (data) => client.write(data));
+    client.on("error", () => {}).on("close", () => upstream.destroy());
+    upstream.on("error", () => {}).on("close", () => client.destroy());
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  onTestFinished(() => void server.close());
+  return READER.replace(ADDRESS, `127.0.0.1:${(server.address() as AddressInfo).port}`);
 }
 
 /** Calls a tool the way the agent does, by name with unchecked input. */
@@ -191,7 +210,7 @@ describe("query_database", () => {
     const slow =
       "SELECT /*+ MAX_EXECUTION_TIME(60000) */ SUM(SQRT(a.n * b.n + c.n)) FROM bookshop_db.Number a, bookshop_db.Number b, bookshop_db.Number c";
 
-    await expect(query(slow, open(READER, 0.5))).rejects.toThrow(/stopped after 0.5 seconds/);
+    await expect(query(slow, open(READER, 0.5))).rejects.toThrow(/No answer within 0.5 seconds/);
 
     // MySQL takes a moment to end a query it was told to end.
     await vi.waitFor(async () => {
@@ -201,6 +220,37 @@ describe("query_database", () => {
       expect(running).toEqual([]);
     });
   });
+
+  it("stops at a value too large to hold, instead of reading it all", async () => {
+    const huge = Array.from({ length: 4 }, (_, i) => `REPEAT('a', 20000000) AS c${i}`).join(", ");
+
+    await expect(query(`SELECT ${huge}`)).rejects.toThrow(/too large/);
+  });
+
+  it("says so at once when the connection is lost during a query", async () => {
+    const running = query("SELECT SLEEP(8), 'lost'");
+    const lost = expect(running).rejects.toThrow(/connection/i);
+    await vi.waitFor(async () => {
+      const [rows] = await root.query(
+        "SELECT ID FROM information_schema.PROCESSLIST WHERE USER = 'bookshop_ro' AND INFO LIKE '%lost%'",
+      );
+      await root.query(`KILL ${(rows as { ID: number }[])[0]!.ID}`);
+    });
+
+    await lost;
+    await expect(running).rejects.not.toThrow(/No answer/);
+  });
+
+  it("explains at once that a query has to return rows", async () => {
+    await expect(query("SELECT 1 INTO @a")).rejects.toThrow(/INTO/);
+  });
+
+  it.each(["FOR SHARE", "for update", "LOCK IN SHARE MODE"])(
+    "refuses to lock rows the app may need: %s",
+    async (lock) => {
+      await expect(query(`SELECT id FROM bookshop_db.Book ${lock}`)).rejects.toThrow(/lock/i);
+    },
+  );
 
   it("keeps the purpose and the query in the error when a query fails", async () => {
     const failing = call("query_database", {
@@ -254,6 +304,20 @@ describe("the connection", () => {
 
     expect((error as Error).message).toMatch(/could not be reached.*ECONNREFUSED/);
     expect((error as Error).message).not.toContain("reader_pw");
+  });
+
+  it("gives up on a database that accepts the login and then goes silent", async () => {
+    const url = await goesSilentAt("READ ONLY");
+
+    await expect(query("SELECT 1", open(url, 0.5))).rejects.toThrow(
+      /could not be reached.*0.5 seconds/,
+    );
+  });
+
+  it("still returns the result when the clean-up gets no answer", async () => {
+    const url = await goesSilentAt("KILL");
+
+    expect((await query("SELECT 1", open(url, 0.5))).text).toContain("[1]");
   });
 
   it("says when the login is refused", async () => {

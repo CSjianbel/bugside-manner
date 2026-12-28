@@ -4,6 +4,8 @@ import type { Column, Database } from "./database.js";
 
 /** What reading starts with. The login is the real limit; this only explains it sooner. */
 const READS = /^[\s(]*(select|with|show|describe|desc|explain)\b/i;
+/** Even a login that can only read may do this, and the app would have to wait. */
+const LOCKS = /\bfor\s+(share|update)\b|\block\s+in\s+share\s+mode\b/i;
 
 /** The tools for looking up an app's records. */
 export function createDatabaseTools(database: Database): AgentTool[] {
@@ -65,8 +67,11 @@ export function createDatabaseTools(database: Database): AgentTool[] {
 
 async function runQuery(database: Database, sql: string) {
   if (!READS.test(sql)) {
-    throw new Error("Only one SELECT, SHOW, DESCRIBE or EXPLAIN can run, with nothing before it.");
+    throw new Error(
+      "Only one SELECT, WITH, SHOW, DESCRIBE or EXPLAIN can run, with nothing before it.",
+    );
   }
+  if (LOCKS.test(sql)) throw new Error("A query can't lock rows, because the app may need them.");
   return database.query(sql);
 }
 

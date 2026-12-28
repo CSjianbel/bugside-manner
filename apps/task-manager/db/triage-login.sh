@@ -5,17 +5,23 @@
 #
 #   npm run triage:db
 #
-# Safe to run again, and needed after a migration that adds a table: a table is
-# readable only once this has granted it.
+# Safe to run again, and needed after a migration that adds a table or a column:
+# they may be readable only once this has granted them.
 set -euo pipefail
 
 LOGIN=triage_ro
+# The same schemas as in triage.config.yaml.
 SCHEMAS="'users_db', 'tasks_db', 'notify_db'"
 # schema.Table.column, separated by spaces. MySQL can't take one column out of a
 # grant, so a table with a hidden column gets a grant that names all the others.
+# Add every new column that holds a secret; nothing here can recognize one.
 HIDDEN_COLUMNS="users_db.User.passwordHash"
 
 : "${TRIAGE_DB_PASSWORD:?is not set}"
+if [[ "${TRIAGE_DB_PASSWORD}" == *[\'\\]* ]]; then
+  echo "triage-login: TRIAGE_DB_PASSWORD can't contain a quote or a backslash." >&2
+  exit 1
+fi
 
 mysql_root() {
   MYSQL_PWD="${MYSQL_ROOT_PASSWORD}" mysql -uroot --batch --skip-column-names "$@"
