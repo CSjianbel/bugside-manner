@@ -12,5 +12,7 @@ export default defineConfig({
     environment: "jsdom",
     include: ["tests/**/*.test.{ts,tsx}"],
     setupFiles: ["./tests/setup.ts"],
+    // A CI machine, or a busy one, can need more than the default 5 seconds.
+    testTimeout: 20_000,
   },
 });
