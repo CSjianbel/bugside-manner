@@ -154,7 +154,8 @@ services:
         - CMD
         - node
         - -e
-        - "fetch('http://localhost:3000/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+        # next.config.ts keeps this address out of the log.
+        - "fetch('http://localhost:3000/login?healthcheck').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
     depends_on:
       gateway:
         condition: service_healthy

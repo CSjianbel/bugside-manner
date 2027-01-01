@@ -10,6 +10,8 @@ const nextConfig: NextConfig = {
   env: {
     NEXT_PUBLIC_APP_VERSION: process.env.NEXT_PUBLIC_APP_VERSION || packageJson.version,
   },
+  // The container's own health check would fill the log, and looks like a visitor.
+  logging: { incomingRequests: { ignore: [/^\/login\?healthcheck$/] } },
   // No other site may put these pages in a frame (clickjacking).
   headers: async () => [
     {
