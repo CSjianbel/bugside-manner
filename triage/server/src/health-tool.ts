@@ -37,7 +37,7 @@ async function ask(url: string, seconds: number): Promise<Answer> {
   } catch (err) {
     const { message, cause } = err as Error;
     const reason = signal.aborted
-      ? `not complete within ${seconds} seconds`
+      ? `nothing within ${seconds} seconds`
       : ((cause as Error)?.message ?? message);
     return { short: "no answer", full: `no answer (${reason})` };
   }
@@ -46,10 +46,15 @@ async function ask(url: string, seconds: number): Promise<Answer> {
 async function readStart(response: Response): Promise<string> {
   const decoder = new TextDecoder();
   let text = "";
-  for await (const bytes of response.body ?? []) {
-    text += decoder.decode(bytes as Uint8Array, { stream: true });
-    // Leaving the loop also ends the request.
-    if (text.length > MAX_BODY_LENGTH) return `${text.slice(0, MAX_BODY_LENGTH)} [cut]`;
+  try {
+    for await (const bytes of response.body ?? []) {
+      text += decoder.decode(bytes as Uint8Array, { stream: true });
+      // Leaving the loop also ends the request.
+      if (text.length > MAX_BODY_LENGTH) return `${text.slice(0, MAX_BODY_LENGTH)} [cut]`;
+    }
+    return text.trim();
+  } catch {
+    // The status has arrived, and that says more than the text does.
+    return `${text} [the rest didn't arrive]`.trim();
   }
-  return text.trim();
 }

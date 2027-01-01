@@ -72,6 +72,7 @@ describe("loading an app's config", () => {
         requestId: "req.id",
         user: "userId",
         path: "path",
+        status: "status",
       },
       healthPaths: [],
     });

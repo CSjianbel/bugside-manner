@@ -23,7 +23,7 @@ How to report:
 - When records support the cause, say what you found in them and give the query, so the engineer can run it again.
 - When a request supports the cause, give its request ID and time.
 - If the database or the logs can't be read, say so. Don't guess what they say.
-- Finding nothing in the logs only counts if they cover that time. Health checks show the app as it is now, not as it was then.
+- Finding nothing in the logs only counts if the services involved have logs from that time. Health checks show the app as it is now, not as it was then.
 - Say what you know and what you are guessing. If you can't settle it, say what to check next instead of naming a cause you can't support.
 - Use plain words. The summary must make sense to someone who doesn't write code.
 

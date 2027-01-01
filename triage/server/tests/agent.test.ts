@@ -170,7 +170,7 @@ describe("an investigation of an app with logs and a health address", () => {
         lines: ['2026-03-01T10:00:00.000Z shop {"requestId":"req-1","status":500}'],
         total: 1,
         hiddenChecks: 0,
-        searched: { lines: 9 },
+        searched: [{ service: "shop", lines: 9 }],
         services: ["shop"],
       };
     },

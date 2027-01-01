@@ -6,19 +6,11 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createLogTools } from "../src/log-tools.js";
 import { openLogs } from "../src/logs.js";
-import { writeFiles } from "./helpers.js";
+import { LOG_FIELDS as FIELDS, writeFiles } from "./helpers.js";
 
 /** `npm run with-test-db` starts this container. Its image is already here, so nothing is downloaded. */
 const { TEST_DB_CONTAINER } = process.env;
 const PROJECT = `triage-test-${randomBytes(4).toString("hex")}`;
-const FIELDS = {
-  time: "time",
-  level: "level",
-  service: "service",
-  requestId: "requestId",
-  user: "userId",
-  path: "path",
-};
 let dir: string;
 
 const docker = (...args: string[]) => execFileSync("docker", args, { encoding: "utf8" }).trim();
@@ -59,9 +51,8 @@ beforeAll(() => {
   const long = `{"level":"info","blob":"${"x".repeat(40_000)}","msg":"the-end"}`;
   const longLog = { name: `${PROJECT}-long`, services: { shop: service(image, long) } };
   writeFiles(dir, { "long.yml": JSON.stringify(longLog) });
-  compose("compose.yml", "up", "--detach");
-  compose("long.yml", "up", "--detach");
-  compose("compose.yml", "wait", "shop", "stock-2");
+  // Not detached, so this returns when every container has ended.
+  for (const file of ["compose.yml", "long.yml"]) compose(file, "up");
 }, 60_000);
 
 afterAll(() => {
@@ -74,6 +65,15 @@ function search(input: object = {}, file = "compose.yml", env = process.env) {
   const config = { path: join(dir, file), fields: FIELDS, healthPaths: [] };
   const logs = openLogs({ source: "docker compose", ...config }, env);
   return createLogTools(logs)[0]!.run(input);
+}
+
+/** Searches with a stand-in for Docker that does this, and a limit of one second. */
+function searchWith(script: string) {
+  writeFiles(dir, { "bin/docker": `#!/bin/sh\n${script}\n` });
+  chmodSync(join(dir, "bin/docker"), 0o755);
+  const config = { path: "any.yml", fields: FIELDS, healthPaths: [] };
+  const logs = openLogs({ source: "docker compose", ...config }, { PATH: join(dir, "bin") }, 1);
+  return createLogTools(logs)[0]!.run({});
 }
 
 describe("logs from Docker Compose", () => {
@@ -127,14 +127,33 @@ describe("logs from Docker Compose", () => {
     );
   });
 
+  it("passes on a warning from Docker, because then some logs may be missing", async () => {
+    const { text } = await searchWith(
+      `echo "shop-1  | 2026-03-01T10:00:00.000000001Z hello"; echo "Can't retrieve logs for stock-1" >&2`,
+    );
+
+    expect(text).toMatch(
+      /Z shop hello\n\[1 line\. Docker warned: Can't retrieve logs for stock-1\]$/,
+    );
+  });
+
+  it("keeps the service a line names itself when that isn't its container", async () => {
+    const { text } = await search({ requestId: "old" });
+
+    expect(text).toContain('Z shop {"level":"info","service":"other","requestId":"old"}');
+  });
+
+  it("stops waiting when Docker has gone but something it started hasn't", async () => {
+    const start = Date.now();
+
+    await expect(searchWith("/bin/sleep 6 & exec /bin/sleep 6")).rejects.toThrow(/more than 1 s/);
+    expect(Date.now() - start).toBeLessThan(4_000);
+  });
+
   it("stops Docker when it takes too long, and says what to do", async () => {
     const started = join(dir, "started");
-    writeFiles(dir, { "bin/docker": `#!/bin/sh\necho $$ > ${started}\nexec /bin/sleep 30\n` });
-    chmodSync(join(dir, "bin/docker"), 0o755);
-    const config = { path: "any.yml", fields: FIELDS, healthPaths: [] };
-    const logs = openLogs({ source: "docker compose", ...config }, { PATH: join(dir, "bin") }, 1);
 
-    await expect(createLogTools(logs)[0]!.run({})).rejects.toThrow(
+    await expect(searchWith(`echo $$ > ${started}\nexec /bin/sleep 30`)).rejects.toThrow(
       /could not be read: .*more than 1 second.*shorter period/,
     );
 

@@ -50,9 +50,18 @@ it("reports an app that doesn't answer as a finding, and still checks the others
   const { text, step } = await check([stopped, silent, well], 0.3);
 
   expect(text).toContain(`${stopped}: no answer (connect ECONNREFUSED`);
-  expect(text).toContain(`${silent}: no answer (not complete within 0.3 seconds)`);
+  expect(text).toContain(`${silent}: no answer (nothing within 0.3 seconds)`);
   expect(text).toContain(`${well}: 200 OK\nfine`);
   expect(step).toContain(`${stopped} no answer`);
+});
+
+it("keeps the status of an answer that stops halfway", async () => {
+  const stuck = await appThat((_req, res) => void res.writeHead(503).write("database:"));
+
+  const { text, step } = await check([stuck], 0.3);
+
+  expect(text).toContain(`${stuck}: 503 Service Unavailable\ndatabase: [the rest didn't arrive]`);
+  expect(step).toContain(`${stuck} 503`);
 });
 
 it("doesn't follow a redirect to an address that isn't in the config", async () => {

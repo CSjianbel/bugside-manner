@@ -44,6 +44,7 @@ const LogFields = z.strictObject({
   requestId: text.default("requestId"),
   user: text.default("userId"),
   path: text.default("path"),
+  status: text.default("status"),
 });
 
 const Logs = z.strictObject({

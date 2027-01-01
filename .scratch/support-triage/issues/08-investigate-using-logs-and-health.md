@@ -22,5 +22,7 @@
 
 - **Docker reports no error when the containers are gone**, so "no matching lines" and "no logs at all from then" are separate answers, next to the error for logs that can't be read.
 - **Only health checks that passed are hidden.** A failed one is evidence of an outage.
+- **Finding nothing lists what was searched, for each service.** Containers can be of different ages: in the demo app, MySQL's logs went back two weeks further than the services' logs, so one period for all of them would have been wrong.
+- **The web container now checks `/login?healthcheck`**, which Next.js leaves out of its log. Its log is plain text, and the old check of `/` looked like a visitor.
 - **Searching by request ID shows every line of it**, so there is no second tool for following a request.
 - **Not tried with the real model yet.** The tools were run on the demo app's own container logs, and the agent's use of them was tested with the fake model only.

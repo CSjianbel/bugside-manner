@@ -2,16 +2,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { createLogTools } from "../src/log-tools.js";
 import { openLogs } from "../src/logs.js";
-import { tempDir, writeFiles } from "./helpers.js";
-
-const FIELDS = {
-  time: "time",
-  level: "level",
-  service: "service",
-  requestId: "requestId",
-  user: "userId",
-  path: "path",
-};
+import { LOG_FIELDS as FIELDS, tempDir, writeFiles } from "./helpers.js";
 
 /** One line of a made-up app's log, a number of seconds after 10:00. */
 function line(seconds: number, service: string, fields: object = {}): string {
@@ -132,6 +123,32 @@ describe("search_logs", () => {
     expect(text).toMatch(/\[2 lines\. 2 passed health checks are hidden.*\]$/);
   });
 
+  it("shows a failed health check even if the app logs it as harmless", async () => {
+    const logs = logFile([
+      line(1, "shop", { path: "/ready", status: 503 }),
+      line(2, "shop", { path: "/ready", status: 200, level: undefined }),
+    ]);
+
+    const { text } = await search(logs);
+
+    expect(found(text)).toEqual([expect.stringContaining("503")]);
+    expect(text).toContain("1 passed health check is hidden");
+  });
+
+  it("finds text with quotes, which JSON writes differently", async () => {
+    const logs = logFile([line(1, "shop", { msg: 'Unknown column "due"' })]);
+
+    for (const text of ['column "due"', 'column \\"due\\"']) {
+      expect(found((await search(logs, { text })).text)).toHaveLength(1);
+    }
+  });
+
+  it("refuses a period that ends before it starts", async () => {
+    const input = { from: "2026-03-01T11:00:00Z", to: "2026-03-01T10:00:00Z" };
+
+    await expect(search(logFile(day), input)).rejects.toThrow(/"from" is later than "to"/);
+  });
+
   it("shows a health check when it is asked for by its request", async () => {
     const logs = logFile([line(1, "shop", { path: "/ready", requestId: "check-1" })]);
 
@@ -147,7 +164,12 @@ describe("when nothing is found", () => {
     const { text, step } = await search(logs(), { text: "refund" });
 
     expect(text).toBe(
-      "[No matching lines. Searched 2 lines, from 2026-03-01T10:00:00.000Z to 2026-03-01T10:01:30.000Z.]",
+      [
+        "[No matching lines. This is what was searched:",
+        "shop: 1 line, from 2026-03-01T10:00:00.000Z to 2026-03-01T10:00:00.000Z",
+        "stock: 1 line, from 2026-03-01T10:01:30.000Z to 2026-03-01T10:01:30.000Z",
+        "A service that isn't listed has no logs from then, so nothing is known about it.]",
+      ].join("\n"),
     );
     expect(step).toBe('Searched the logs for "refund": 0 lines');
   });
@@ -245,6 +267,25 @@ describe("lines that aren't JSON", () => {
     ]);
   });
 
+  it("doesn't give a JSON line the service or time of the line before it", async () => {
+    const logs = logFile([
+      line(1, "shop"),
+      '{"msg":"whose?","time":"2026-03-01T10:00:02Z"}',
+      '{"msg":"when?","service":"stock","time":"01/03 around ten"}',
+    ]);
+
+    expect(found((await search(logs, { text: "?" })).text)).toEqual([
+      '(no time) stock {"msg":"when?","time":"01/03 around ten"}',
+      '2026-03-01T10:00:02.000Z {"msg":"whose?"}',
+    ]);
+  });
+
+  it("keeps a time without a time zone visible, because it had to be guessed", async () => {
+    const { text } = await search(logFile(['{"time":"2026-03-01 10:00:02","msg":"hello"}']));
+
+    expect(text).toMatch(/^2026-\S+Z \{"time":"2026-03-01 10:00:02","msg":"hello"\}/);
+  });
+
   it("reads the time at the start of a line", async () => {
     const logs = logFile(["2026-03-01T10:00:09.5Z GET /orders 200", "2026-03-01 is a date"]);
 
@@ -269,9 +310,12 @@ describe("lines that aren't JSON", () => {
   });
 });
 
-it("finds fields that are nested, and times written as numbers", async () => {
+it.each([
+  ["milliseconds", 1772359201000],
+  ["seconds", 1772359201],
+])("finds fields that are nested, and times written as %s", async (_what, at) => {
   const dir = tempDir();
-  const text = JSON.stringify({ level: 30, at: 1772359201000, app: "shop", req: { id: "req-9" } });
+  const text = JSON.stringify({ level: 30, at, app: "shop", req: { id: "req-9" } });
   writeFiles(dir, { "app.log": text });
   const logs = openLogs({
     source: "file",

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { defineTool, MAX_RESULT_LENGTH, type AgentTool } from "./agent-tool.js";
+import { count, defineTool, MAX_RESULT_LENGTH, type AgentTool } from "./agent-tool.js";
 import type { Column, Database } from "./database.js";
 
 /** What reading starts with. The login is the real limit; this only explains it sooner. */
@@ -91,5 +91,3 @@ function describeTables(tables: Map<string, Column[]>): string {
     "[Too long to show the columns. Ask for one table.]",
   ].join("\n");
 }
-
-const count = (n: number, what: string) => `${n} ${what}${n === 1 ? "" : "s"}`;
