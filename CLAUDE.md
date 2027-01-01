@@ -61,8 +61,9 @@ npm run format              # Prettier
 npm test                    # unit + service tests; needs Docker running, not the stack
 npm run with-test-db -- <command>   # run a command against a MySQL of its own (see below)
 npm run dev                 # docker compose up --build (apps/task-manager)
-npm run dev:triage          # triage page :3500 and server :4500 (no Docker; needs a Claude sign-in, see README)
-npm run test:triage         # triage tests only (no Docker)
+npm run triage:db           # publish MySQL on loopback :3307 and create the triage tool's read-only login
+npm run dev:triage          # triage page :3500 and server :4500 (needs a Claude sign-in, see README)
+npm run test:triage         # triage tests only; needs Docker running, not the stack
 npm run test:e2e            # end-to-end tests; needs the stack running
 npm run down                # stop the stack
 ```
@@ -72,18 +73,18 @@ In `apps/task-manager/`:
 ```bash
 docker compose logs -f users                  # follow one service's logs
 docker compose logs --no-log-prefix | grep <requestId>   # trace one request
-docker compose exec mysql mysql -uroot -p     # DB shell (MySQL is not published to the host)
+docker compose exec mysql mysql -uroot -p     # DB shell (only triage:db publishes MySQL to the host)
 docker compose down -v                        # stop and wipe the dev database
 ```
 
-The users, tasks and notify tests need a database and refuse to run without `with-test-db`. `npm test` and `npm run test:services` already use it. Each run gets its own throwaway MySQL, so worktrees can test at the same time.
+The users, tasks, notify and triage server tests need a database and refuse to run without `with-test-db`. `npm test`, `npm run test:services` and `npm run test:triage` already use it. Each run gets its own throwaway MySQL, so worktrees can test at the same time.
 
 ```bash
 npm run with-test-db -- npm test -w @task-manager/tasks -- tests/get-task.test.ts   # one file
 npm run migrate:dev -w @task-manager/tasks -- --name <name>   # create a migration, on its own MySQL
 ```
 
-- **To keep one database up while you rerun tests**, run `npm run with-test-db -- sleep 3600` in the background. It prints `TEST_DB_HOST=… TEST_DB_PORT=…`; put those in front of `npm test -w …`. Stop it when you're done. In a terminal, `npm run with-test-db -- zsh` does the same.
+- **To keep one database up while you rerun tests**, run `npm run with-test-db -- sleep 3600` in the background. It prints `TEST_DB_HOST=… TEST_DB_PORT=… TEST_DB_CONTAINER=…`; put those in front of `npm test -w …`. Stop it when you're done. In a terminal, `npm run with-test-db -- zsh` does the same.
 - **Without a terminal, `migrate:dev` refuses a migration that raises a warning**, such as a new unique column. Write it with the command below, which also creates the folder, and review the SQL:
 
 ```bash

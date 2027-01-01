@@ -3,8 +3,8 @@
  *
  *   npm run with-test-db -- npm test -w @task-manager/tasks
  *
- * The command finds the database through TEST_DB_HOST and TEST_DB_PORT, and
- * its exit code becomes this command's exit code.
+ * The command finds the database through TEST_DB_HOST, TEST_DB_PORT and
+ * TEST_DB_CONTAINER, and its exit code becomes this command's exit code.
  */
 import { execFileSync, spawn, type ChildProcess, type SpawnOptions } from "node:child_process";
 import { randomBytes } from "node:crypto";
@@ -159,11 +159,21 @@ async function startMysql(name: string, image: string): Promise<string> {
   return address.slice(address.lastIndexOf(":") + 1);
 }
 
-function runCommand(command: string, args: string[], port: string): Promise<number> {
+function runCommand(
+  command: string,
+  args: string[],
+  database: { port: string; container: string },
+): Promise<number> {
   return new Promise((resolve, reject) => {
     runningCommand = spawn(command, args, {
       stdio: "inherit",
-      env: { ...process.env, TEST_DB_HOST: HOST, TEST_DB_PORT: port },
+      env: {
+        ...process.env,
+        TEST_DB_HOST: HOST,
+        TEST_DB_PORT: database.port,
+        // For scripts that run inside the MySQL container.
+        TEST_DB_CONTAINER: database.container,
+      },
     });
     runningCommand.once("error", (error) => reject(new Stop(127, error.message)));
     runningCommand.once("close", (code, signal) => {
@@ -189,8 +199,8 @@ async function main([command, ...args]: string[]): Promise<number> {
   log(`starting ${name}`);
   try {
     const port = await startMysql(name, image);
-    log(`ready: TEST_DB_HOST=${HOST} TEST_DB_PORT=${port}`);
-    const exitCode = await runCommand(command, args, port);
+    log(`ready: TEST_DB_HOST=${HOST} TEST_DB_PORT=${port} TEST_DB_CONTAINER=${name}`);
+    const exitCode = await runCommand(command, args, { port, container: name });
     stopIfInterrupted(); // so an interrupted run never looks like a pass
     return exitCode;
   } finally {

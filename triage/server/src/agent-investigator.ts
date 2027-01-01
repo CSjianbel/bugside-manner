@@ -13,6 +13,8 @@ import type { AgentTool } from "./agent-tool.js";
 import type { AppConfig } from "./app-config.js";
 import { createCodeTools } from "./code-tools.js";
 import { Report } from "./contracts.js";
+import { createDatabaseTools } from "./database-tools.js";
+import type { Database } from "./database.js";
 import { describeTicket, INSTRUCTIONS } from "./instructions.js";
 import type { Investigator } from "./investigator.js";
 
@@ -21,6 +23,8 @@ export type Limits = { turns: number; usd: number; minutes: number };
 
 export type AgentOptions = {
   app: AppConfig;
+  /** Missing for an app without one; then the agent has no database tools. */
+  database?: Database;
   log: Logger;
   limits?: Limits;
   /** The environment of the Claude process, which reads its sign-in from here. */
@@ -28,7 +32,7 @@ export type AgentOptions = {
   query?: typeof sdkQuery;
 };
 
-const DEFAULT_LIMITS: Limits = { turns: 40, usd: 2, minutes: 10 };
+const DEFAULT_LIMITS: Limits = { turns: 60, usd: 2, minutes: 10 };
 /** How long an interrupted session gets to report what it used. */
 const INTERRUPT_MS = 5_000;
 const SERVER = "triage";
@@ -46,12 +50,13 @@ const SIGN_IN_HELP =
  */
 export function createAgentInvestigator({
   app,
+  database,
   log,
   limits = DEFAULT_LIMITS,
   env = process.env,
   query = sdkQuery,
 }: AgentOptions): Investigator {
-  const tools = createCodeTools(app);
+  const tools = [...createCodeTools(app), ...(database ? createDatabaseTools(database) : [])];
   const toolNames = tools.map((tool) => `mcp__${SERVER}__${tool.name}`);
 
   const fixedOptions = {

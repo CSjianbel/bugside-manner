@@ -25,6 +25,17 @@ const Service = z.strictObject({
   calls: z.array(text).default([]),
 });
 
+const Database = z.strictObject({
+  /** The name of the environment variable with the connection URL. The URL holds a password. */
+  urlVariable: text.regex(
+    /^[A-Za-z_]\w*$/,
+    "must be the name of an environment variable, not the URL itself",
+  ),
+  /** The schemas to describe to the agent. What it can read is up to the login. */
+  schemas: z.array(text, "is missing or isn't a list").min(1, "needs at least one schema"),
+});
+export type DatabaseConfig = z.infer<typeof Database>;
+
 const ConfigFile = z.strictObject({
   name: text,
   description: text,
@@ -34,6 +45,8 @@ const ConfigFile = z.strictObject({
   services: z.array(Service, "is missing or isn't a list").min(1, "needs at least one service"),
   /** Files worth reading first, from the source folder. */
   docs: z.array(text).default([]),
+  /** Leave it out for an app without a database. */
+  database: Database.optional(),
 });
 
 /** What the triage tool knows about the app it investigates. */

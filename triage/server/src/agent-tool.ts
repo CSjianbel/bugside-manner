@@ -6,6 +6,8 @@ import { z } from "zod";
  * tokens.
  */
 export const MAX_RESULT_LENGTH = 30_000;
+/** For the lines or rows in one result. The rest is for saying what was left out. */
+export const MAX_SHOWN_LENGTH = MAX_RESULT_LENGTH - 5_000;
 
 export type ToolResult = {
   /** What the agent reads. */

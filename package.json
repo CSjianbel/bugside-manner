@@ -16,7 +16,8 @@
   ],
   "scripts": {
     "dev": "docker compose -f apps/task-manager/docker-compose.yml up --build",
-    "dev:triage": "TRIAGE_CONFIG=\"${TRIAGE_CONFIG:-$PWD/apps/task-manager/triage.config.yaml}\" npm run dev -w @triage/server & npm run dev -w @triage/web & wait",
+    "dev:triage": "TRIAGE_CONFIG=\"${TRIAGE_CONFIG:-$PWD/apps/task-manager/triage.config.yaml}\" TRIAGE_DATABASE_URL=\"${TRIAGE_DATABASE_URL:-mysql://triage_ro:triage_dev_pw@127.0.0.1:3307}\" npm run dev -w @triage/server & npm run dev -w @triage/web & wait",
+    "triage:db": "docker compose -f apps/task-manager/docker-compose.yml -f apps/task-manager/docker-compose.triage.yml up --detach --wait mysql && docker compose -f apps/task-manager/docker-compose.yml exec -T mysql bash < apps/task-manager/db/triage-login.sh",
     "down": "docker compose -f apps/task-manager/docker-compose.yml down",
     "prisma:generate": "npm run prisma:generate --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
@@ -27,7 +28,7 @@
     "test": "npm run with-test-db -- npm run test --workspaces --if-present",
     "test:e2e": "npm run test:e2e -w @task-manager/e2e",
     "test:services": "npm run with-test-db -- npm run test -w @task-manager/shared -w @task-manager/gateway -w @task-manager/users -w @task-manager/tasks -w @task-manager/notify",
-    "test:triage": "npm run test -w @triage/server -w @triage/web",
+    "test:triage": "npm run with-test-db -- npm run test -w @triage/server -w @triage/web",
     "seed": "npm run seed -w @task-manager/e2e"
   },
   "devDependencies": {
