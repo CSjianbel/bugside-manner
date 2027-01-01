@@ -4,6 +4,7 @@ import { pino } from "pino";
 import { describe, expect, it, vi } from "vitest";
 import { createAgentInvestigator, type AgentOptions } from "../src/agent-investigator.js";
 import type { Database } from "../src/database.js";
+import type { Logs } from "../src/logs.js";
 import { openSourceFiles } from "../src/source-files.js";
 import { fakeModel } from "./fake-model.js";
 import { finishedCase, openCase, report, tempDir, testApp, writeFiles } from "./helpers.js";
@@ -20,7 +21,11 @@ const LOOK = { calls: [{ name: "mcp__triage__app_overview", input: {} }] };
  */
 async function runCase(
   answer: Parameters<typeof fakeModel>[0],
-  { message = "My order is gone", ...options }: Partial<AgentOptions> & { message?: string } = {},
+  {
+    message = "My order is gone",
+    healthUrls = [],
+    ...options
+  }: Partial<AgentOptions> & { message?: string; healthUrls?: string[] } = {},
 ) {
   const dir = tempDir();
   const files = {
@@ -43,6 +48,7 @@ async function runCase(
         description: "Sells books online.",
         services: [{ name: "shop", folder: "shop", description: "Takes orders.", calls: [] }],
         docs: [],
+        healthUrls,
         files: await openSourceFiles(join(dir, "app")),
       },
       log: pino({ level: "silent" }),
@@ -153,6 +159,44 @@ describe("an investigation of an app with a database", () => {
     ]);
     expect(view.requests[1]).toContain("shop_db.Order: id int PRI");
     expect(view.requests[2]).toContain("[7]");
+  });
+});
+
+describe("an investigation of an app with logs and a health address", () => {
+  const logs: Logs = {
+    search: async ({ user }) => {
+      if (user) throw new Error("The logs could not be read: Docker isn't running");
+      return {
+        lines: ['2026-03-01T10:00:00.000Z shop {"requestId":"req-1","status":500}'],
+        total: 1,
+        hiddenChecks: 0,
+        searched: { lines: 9 },
+        services: ["shop"],
+      };
+    },
+  };
+  const ask = (input: object) => ({ calls: [{ name: "mcp__triage__search_logs", input }] });
+
+  it("lets the agent search and check them, and shows each step, also when it fails", async () => {
+    const answers = [
+      ask({ text: "orders" }),
+      ask({ user: "ada" }),
+      { calls: [{ name: "mcp__triage__check_health", input: {} }] },
+      REPORT,
+    ];
+    const healthUrls = ["http://127.0.0.1:9/ready"];
+    const view = await runCase((n) => answers[n - 1], { logs, healthUrls });
+
+    expect(view.error).toBeUndefined();
+    expect(view.steps.map((s) => s.text)).toEqual([
+      'Searched the logs for "orders": 1 line',
+      "Failed: The logs could not be read: Docker isn't running",
+      "Checked the app's health: http://127.0.0.1:9/ready no answer",
+      "Wrote the report",
+    ]);
+    expect(view.requests[1]).toContain("req-1");
+    expect(view.requests[2]).toContain("could not be read");
+    expect(view.requests[3]).toContain("Health now");
   });
 });
 

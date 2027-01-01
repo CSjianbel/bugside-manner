@@ -1,5 +1,5 @@
 import { mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadAppConfig } from "../src/app-config.js";
 import { tempDir } from "./helpers.js";
@@ -54,7 +54,54 @@ describe("loading an app's config", () => {
     expect(app.database).toEqual({ urlVariable: "SHOP_DB", schemas: ["shop_db"] });
   });
 
+  it("reads where the logs are, from the config's own folder, and fills in the usual field names", async () => {
+    const path = configFile(
+      `${VALID}logs: { source: file, path: logs/shop.log, fields: { requestId: req.id } }`,
+    );
+
+    const app = await loadAppConfig(path);
+
+    // The app may not have logged anything yet, so the file doesn't have to be there.
+    expect(app.logs).toEqual({
+      source: "file",
+      path: join(dirname(path), "logs/shop.log"),
+      fields: {
+        time: "time",
+        level: "level",
+        service: "service",
+        requestId: "req.id",
+        user: "userId",
+        path: "path",
+      },
+      healthPaths: [],
+    });
+  });
+
+  it("reads which addresses show the app's health", async () => {
+    const yaml = `${VALID}healthUrls: ["http://127.0.0.1:4000/ready"]`;
+
+    expect((await loadAppConfig(configFile(yaml))).healthUrls).toEqual([
+      "http://127.0.0.1:4000/ready",
+    ]);
+  });
+
+  it("needs neither logs nor health", async () => {
+    const app = await loadAppConfig(configFile(VALID));
+
+    expect(app.logs).toBeUndefined();
+    expect(app.healthUrls).toEqual([]);
+  });
+
   it.each([
+    ["an unknown log source", `${VALID}logs: { source: cloud, path: x }`, "logs.source:"],
+    [
+      "a Compose file that isn't there",
+      `${VALID}logs: { source: docker compose, path: nope.yml }`,
+      "logs.path:",
+    ],
+    ["a health address that isn't one", `${VALID}healthUrls: [localhost]`, "healthUrls[0]:"],
+    ["a health address with a password", `${VALID}healthUrls: ["http://a:b@x"]`, "healthUrls[0]:"],
+    ["a health address that is a file", `${VALID}healthUrls: ["file:///etc"]`, "healthUrls[0]:"],
     ["a missing field", VALID.replace("name: Bookshop\n", ""), "name:"],
     ["an empty field", VALID.replace("Sells books online.", '""'), "description:"],
     [

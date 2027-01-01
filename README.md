@@ -2,7 +2,7 @@
 
 A first line of support for any app. Paste a client's message, however vague, and an AI agent investigates the app without being able to change it. It reports the cause, the evidence, what to do next and, if data needs fixing, SQL for an engineer to review and run.
 
-The triage tool is **being built**. So far the agent investigates by reading the app's source code and database; logs and health checks come next. Its first target, a team task manager, is up and running. See [`docs/plan.md`](docs/plan.md) for the design.
+The triage tool is **being built**. So far the agent investigates by reading the app's source code, database and logs, and by checking its health; a fuller, checked report comes next. Its first target, a team task manager, is up and running. See [`docs/plan.md`](docs/plan.md) for the design.
 
 ## Demo app
 
@@ -37,16 +37,18 @@ npm run triage:db    # needs Docker, and the app to have been started once
 npm run dev:triage   # open http://localhost:3500
 ```
 
-`triage:db` publishes the app's MySQL on `127.0.0.1:3307` and creates a login for the agent that can only read, and can't read password hashes. Run it again after a migration that adds a table or a column, and after `npm run dev`, which stops publishing MySQL. Without it the agent still reads the code, and the case shows that the database couldn't be reached.
+`triage:db` publishes the app's MySQL on `127.0.0.1:3307` and creates a login for the agent that can only read, and can't read password hashes. Run it again after a migration that adds a table or a column, and after `npm run dev`, which stops publishing MySQL. Without it the agent still reads the code and logs, and the case shows that the database couldn't be reached.
 
 - **Each case uses your plan's limits, or costs money with an API key.** If the key is set, it is used even when you have a plan. A run stops at 60 turns, about $2 or 10 minutes, whichever comes first. What it used is saved with the case.
 - The Agent SDK doesn't read `.env` files, so the key has to be in the environment.
 - A plan covers your own use only ([how plans count it](https://support.claude.com/en/articles/15036540-use-the-claude-agent-sdk-with-your-claude-plan)). Anthropic doesn't allow a product to run other people's requests on it, so a hosted version needs an API key.
 - Bedrock, Vertex and Foundry also work. See the [Agent SDK quickstart](https://code.claude.com/docs/en/agent-sdk/quickstart) (checked 2026-12-23).
 
+The agent also searches the logs of the app's containers, running or stopped. Removing the containers (`npm run down`) or rebuilding them deletes their logs, so investigate first.
+
 The page and its server (port 4500) listen on this computer only. Each case is saved in `triage/runs/<case-id>/`, which git ignores.
 
-The app to investigate is described by a config file, [`apps/task-manager/triage.config.yaml`](apps/task-manager/triage.config.yaml) by default. To use another one, set `TRIAGE_CONFIG` to its full path. The agent can only read the `source` folder named there, and the database behind the variable named there. That variable holds the connection URL (`TRIAGE_DATABASE_URL` for the task manager). A database on another computer needs TLS.
+The app to investigate is described by a config file, [`apps/task-manager/triage.config.yaml`](apps/task-manager/triage.config.yaml) by default. To use another one, set `TRIAGE_CONFIG` to its full path. The agent can only read what is named there: the `source` folder, the database behind a variable, the logs (a Docker Compose project or a file) and the addresses that show the app's health. The variable holds the connection URL (`TRIAGE_DATABASE_URL` for the task manager). A database on another computer needs TLS.
 
 ## Seed demo data
 

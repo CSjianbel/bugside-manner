@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { parseDocument } from "yaml";
 import { z } from "zod";
@@ -36,6 +36,32 @@ const Database = z.strictObject({
 });
 export type DatabaseConfig = z.infer<typeof Database>;
 
+/** Where a JSON log line keeps what is searched for. A dot goes one level deeper: `req.id`. */
+const LogFields = z.strictObject({
+  time: text.default("time"),
+  level: text.default("level"),
+  service: text.default("service"),
+  requestId: text.default("requestId"),
+  user: text.default("userId"),
+  path: text.default("path"),
+});
+
+const Logs = z.strictObject({
+  /** One file, or the containers of a Docker Compose project. */
+  source: z.enum(["docker compose", "file"]),
+  /** The Compose file or the log file, from the config file. */
+  path: text,
+  fields: LogFields.prefault({}),
+  /** Paths that only check the app's health. Checks that passed are hidden. */
+  healthPaths: z.array(text).default([]),
+});
+export type LogsConfig = z.infer<typeof Logs>;
+
+/** What it answers is shown to the agent, and so is the address. */
+const HealthUrl = z
+  .url({ protocol: /^https?$/, error: "must be an http or https address" })
+  .refine((url) => !URL.canParse(url) || !new URL(url).password, "must not hold a password");
+
 const ConfigFile = z.strictObject({
   name: text,
   description: text,
@@ -47,6 +73,10 @@ const ConfigFile = z.strictObject({
   docs: z.array(text).default([]),
   /** Leave it out for an app without a database. */
   database: Database.optional(),
+  /** Leave it out for an app whose logs can't be read from here. */
+  logs: Logs.optional(),
+  /** Addresses that say whether the app is healthy. They are only ever asked with GET. */
+  healthUrls: z.array(HealthUrl).default([]),
 });
 
 /** What the triage tool knows about the app it investigates. */
@@ -73,9 +103,20 @@ export async function loadAppConfig(path: string): Promise<AppConfig> {
     throw invalid(path, [{ path: ["source"], message }]);
   }
   const problems = findBrokenReferences(app, listed);
+  const logs = app.logs && { ...app.logs, path: resolve(dirname(path), app.logs.path) };
+  // A log file may come later, when the app first runs. A Compose file is part of the app.
+  if (logs?.source === "docker compose" && !(await isFile(logs.path))) {
+    problems.push({ path: ["logs", "path"], message: `there is no file ${logs.path}` });
+  }
   if (problems.length > 0) throw invalid(path, problems);
-  return { ...app, files };
+  return { ...app, logs, files };
 }
+
+const isFile = (path: string) =>
+  stat(path).then(
+    (found) => found.isFile(),
+    () => false,
+  );
 
 async function readYaml(path: string): Promise<unknown> {
   const yaml = await readFile(path, "utf8").catch((err: Error) => {
