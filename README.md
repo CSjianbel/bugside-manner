@@ -4,7 +4,7 @@ A first line of support for any app. The name is a pun on "bedside manner": your
 
 Paste a client's message, however vague, and an AI agent investigates the app without being able to change it. It reports the cause, the evidence, what to do next and, if data needs fixing, SQL for an engineer to review and run.
 
-It is **being built**. So far the agent investigates by reading the app's source code, database and logs, and by checking its health; a fuller, checked report comes next. Its first target, a team task manager, is up and running. See [`docs/plan.md`](docs/plan.md) for the design.
+It is **being built**. So far the agent investigates by reading the app's source code, database and logs, and by checking its health. The server then checks that the evidence it cites exists. SQL for data fixes comes next. Its first target, a team task manager, is up and running. See [`docs/plan.md`](docs/plan.md) for the design.
 
 ## Demo app
 
@@ -50,7 +50,7 @@ The agent also searches the logs of the app's containers, running or stopped. Re
 
 The page and its server (port 4500) listen on this computer only. Each case is saved in `triage/runs/<case-id>/`, which git ignores.
 
-The app to investigate is described by a config file, [`apps/task-manager/triage.config.yaml`](apps/task-manager/triage.config.yaml) by default. To use another one, set `TRIAGE_CONFIG` to its full path. The agent can only read what is named there: the `source` folder, the database behind a variable, the logs (a Docker Compose project or a file) and the addresses that show the app's health. The variable holds the connection URL (`TRIAGE_DATABASE_URL` for the task manager). A database on another computer needs TLS.
+The app to investigate is described by a config file, [`apps/task-manager/triage.config.yaml`](apps/task-manager/triage.config.yaml) by default. To use another one, set `TRIAGE_CONFIG` to its full path. The agent can only read what is named there: the `source` folder, the database behind a variable, the logs (a Docker Compose project or a file) and the addresses that show the app's health. It can also list the areas of the app, so that each report names one. The variable holds the connection URL (`TRIAGE_DATABASE_URL` for the task manager). A database on another computer needs TLS.
 
 ## Seed demo data
 
