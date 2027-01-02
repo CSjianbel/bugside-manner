@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { Source } from "./contracts.js";
 
 /**
  * The most characters one result can have. The Agent SDK swaps anything over
@@ -19,6 +20,8 @@ export type ToolResult = {
 /** Something the agent can do. All of them only read. */
 export type AgentTool = {
   name: string;
+  /** Where it looks. Saved with each of its steps, also when it fails. */
+  source: Source;
   description: string;
   input: z.ZodRawShape;
   /** Checks the input, then does the work. Throws an error the agent can act on. */
@@ -32,6 +35,7 @@ export type AgentTool = {
  */
 export function defineTool<Shape extends z.ZodRawShape>(tool: {
   name: string;
+  source: Source;
   description: string;
   input: Shape;
   run(input: z.infer<z.ZodObject<Shape>>): Promise<ToolResult>;

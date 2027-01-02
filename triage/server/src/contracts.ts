@@ -18,7 +18,16 @@ export const CreateCaseBody = z.object({
 /** What the engineer pasted. Untrusted: it is data to investigate, never instructions. */
 export type Ticket = z.infer<typeof CreateCaseBody>;
 
-export const Step = z.object({ at: z.iso.datetime(), text: z.string() });
+/** Where a step looked. "case" is the case itself: its message and its report. */
+export const Source = z.enum(["case", "code", "database", "logs", "health"]);
+export type Source = z.infer<typeof Source>;
+
+export const Step = z.object({
+  at: z.iso.datetime(),
+  text: z.string(),
+  /** Missing in cases saved before steps had one. */
+  source: Source.optional(),
+});
 export type Step = z.infer<typeof Step>;
 
 /** A place in the app's source that supports the cause. */

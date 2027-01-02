@@ -5,6 +5,7 @@ import { defineTool } from "../src/agent-tool.js";
 /** A made-up tool that answers with whatever it is given, and knows nothing about limits. */
 const echo = defineTool({
   name: "echo",
+  source: "code",
   description: "Repeats a text.",
   input: { text: z.string() },
   run: async ({ text }) => ({ text, step: "Repeated a text" }),
@@ -46,6 +47,7 @@ describe("every agent tool", () => {
   it("cuts an error that is too long, because the agent reads that too", async () => {
     const failing = defineTool({
       name: "failing",
+      source: "code",
       description: "Always fails.",
       input: {},
       run: () => Promise.reject(new Error("no such table\n".repeat(5_000))),

@@ -10,6 +10,7 @@ export function createLogTools(logs: Logs): AgentTool[] {
   return [
     defineTool({
       name: "search_logs",
+      source: "logs",
       description:
         "Finds the app's log lines that match everything you give, in time order. To follow one request through every service, give only its requestId. Lines that aren't JSON have no level, user or request ID, so find those by text, service or time.",
       input: {

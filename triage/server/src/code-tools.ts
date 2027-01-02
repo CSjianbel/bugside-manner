@@ -26,6 +26,7 @@ export function createCodeTools(app: AppConfig): AgentTool[] {
   return [
     defineTool({
       name: "app_overview",
+      source: "code",
       description:
         "Describes the app: what it does, its services and how they connect, docs worth reading, and its files. Start here.",
       input: { folder: folderInput },
@@ -42,6 +43,7 @@ export function createCodeTools(app: AppConfig): AgentTool[] {
 
     defineTool({
       name: "search_code",
+      source: "code",
       description:
         "Finds every line of source that contains a text, ignoring case. The text is matched literally, not as a pattern.",
       input: { text: z.string().trim().min(1), folder: folderInput },
@@ -77,6 +79,7 @@ export function createCodeTools(app: AppConfig): AgentTool[] {
 
     defineTool({
       name: "read_file",
+      source: "code",
       description: `Reads a source file with line numbers, up to ${MAX_LINES} lines at a time.`,
       input: {
         file: z.string().describe("The path exactly as the other tools show it."),

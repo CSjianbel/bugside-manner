@@ -9,6 +9,7 @@ type Answer = { short: string; full: string };
 export function createHealthTool(urls: string[], seconds = MAX_SECONDS): AgentTool {
   return defineTool({
     name: "check_health",
+    source: "health",
     description:
       "Asks the app whether it and what it depends on work right now. For an outage in the past, search the logs for that time instead.",
     input: {},

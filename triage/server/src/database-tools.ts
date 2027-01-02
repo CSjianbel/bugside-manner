@@ -12,6 +12,7 @@ export function createDatabaseTools(database: Database): AgentTool[] {
   return [
     defineTool({
       name: "database_schema",
+      source: "database",
       description:
         "Lists the database tables with their columns, types and keys. Look here before you write a query. Columns you may not read, such as password hashes, aren't listed.",
       input: {
@@ -34,6 +35,7 @@ export function createDatabaseTools(database: Database): AgentTool[] {
 
     defineTool({
       name: "query_database",
+      source: "database",
       description:
         "Runs one SELECT on the app's MySQL database and returns the columns, then one JSON array per row. Name tables as schema.Table. Name the columns you need, because * fails on a table with a column you may not read. Large results are cut, so filter, and count with COUNT(*). Dates and times are shown as stored.",
       input: {
