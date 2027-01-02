@@ -1,6 +1,6 @@
 # Build swarm workflow
 
-How the demo app is built by a swarm of Claude Code agents. It built the app that the support triage tool will investigate. The triage tool itself is a single agent, not a swarm (see `docs/plan.md` section 8).
+How the demo app is built by a swarm of Claude Code agents. It built the app that Bugside Manner, the triage tool, investigates. The tool itself is a single agent, not a swarm (see `docs/plan.md` section 8).
 
 ## Shape
 

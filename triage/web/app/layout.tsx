@@ -12,8 +12,8 @@ const atkinson = Atkinson_Hyperlegible_Next({
 const literata = Literata({ subsets: ["latin"], variable: "--font-literata" });
 
 export const metadata: Metadata = {
-  title: { default: "Support triage", template: "%s | Support triage" },
-  description: "Paste a client's message and get a first investigation.",
+  title: { default: "Bugside Manner", template: "%s | Bugside Manner" },
+  description: "Bugside Manner investigates a client's message and reports the likely cause.",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

@@ -4,7 +4,7 @@ Rules for working in this repository. The detailed design is in `docs/plan.md`.
 
 ## Project
 
-A first line of support for any app. An engineer pastes a vague client message; one read-only agent investigates the app and reports the cause, the evidence, next steps and, if data needs fixing, SQL to review. It must work on other apps by changing only a config file. The task manager is the first target. This is a portfolio project.
+Bugside Manner: a first line of support for any app. An engineer pastes a vague client message; one read-only agent investigates the app and reports the cause, the evidence, next steps and, if data needs fixing, SQL to review. It must work on other apps by changing only a config file. The task manager is the first target. This is a portfolio project.
 
 ## Stack
 
@@ -107,7 +107,7 @@ Local markdown files under `.scratch/<feature>/`. See `docs/agents/issue-tracker
 
 ### Triage labels
 
-The five default labels, plus `done` for finished tickets. These label our own work tickets; they are not part of the support triage tool. See `docs/agents/triage-labels.md`.
+The five default labels, plus `done` for finished tickets. These label our own work tickets; they are not part of Bugside Manner. See `docs/agents/triage-labels.md`.
 
 ### Domain docs
 

@@ -1,12 +1,14 @@
-# Plan: support triage
+# Plan: Bugside Manner
 
-Status: **approved**. The demo app (sections 3 to 7) is built and tested. The triage tool (section 8) is next, one ticket at a time.
+Status: **approved**. The demo app (sections 3 to 7) is built and tested. The triage tool (section 8) is being built, one ticket at a time.
 
 The spec and tickets are in `.scratch/support-triage/`. This file holds the design.
 
 ## 1. Goal
 
-A first line of support for any app. An engineer pastes a message from a client or the success team, often vague and non-technical. One agent investigates the app without being able to change it, and reports what is wrong, the evidence, what to do next, and SQL to review if data needs fixing.
+Bugside Manner is a first line of support for any app. The name is a pun on "bedside manner": the app is the patient, and the tool examines it calmly and explains what it found in plain words.
+
+An engineer pastes a message from a client or the success team, often vague and non-technical. One agent investigates the app without being able to change it, and reports what is wrong, the evidence, what to do next, and SQL to review if data needs fixing.
 
 The cause may be a bug, bad data, an accidental delete, the client's browser or network, an outage, or a misunderstanding. The tool never changes data, edits code or replies to a client. A person does all three.
 
@@ -34,7 +36,7 @@ apps/task-manager/
   triage.config.yaml        describes this app to the triage tool
 triage/
   server/                   Express: cases, live updates, the agent, its code, database, log and health tools; (planned) report checks
-  web/                      Next.js: ticket form, case page; (planned) inbox
+  web/                      Next.js: ticket form, case page; (planned) inbox, dashboard
 build-swarm/                scripts and briefs of the swarm that built the demo app
 docs/
 .scratch/support-triage/    spec and tickets
@@ -274,19 +276,21 @@ triage/server :4500 ── one agent ── read-only tools ──► app source
 
 ### Report
 
-| Field                            | Notes                                                                                                          |
-| -------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Summary, client impact, severity | Plain language first. Flags security issues and whether others are affected                                    |
-| Category                         | `code_bug`, `data_issue`, `restore`, `client_environment`, `infrastructure`, `expected_behavior`, `needs_info` |
-| Cause and confidence             | `confirmed`, `likely` or `unknown`                                                                             |
-| Evidence                         | Each item points to a file and line, a request ID or a query                                                   |
-| Ruled out                        | What else was considered, and why not                                                                          |
-| Next steps                       | For the engineer                                                                                               |
-| Data fix (optional)              | Preview `SELECT`, expected row count, fix, rollback, verify query, warnings                                    |
-| Code fix (optional)              | Description and a short snippet. No patches                                                                    |
-| Draft client reply, questions    | Never sent automatically                                                                                       |
+| Field                            | Notes                                                                                                                   |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Summary, client impact, severity | Plain language first. Flags security issues and whether others are affected                                             |
+| Category                         | `code_bug`, `data_issue`, `restore`, `client_environment`, `infrastructure`, `expected_behavior`, `needs_info`          |
+| Area                             | The part of the app the client was using, from the list in the app's config, or "other". Left out if the app lists none |
+| Cause and confidence             | `confirmed`, `likely` or `unknown`                                                                                      |
+| Evidence                         | Each item points to a file and line, a request ID or a query                                                            |
+| Ruled out                        | What else was considered, and why not                                                                                   |
+| Next steps                       | For the engineer                                                                                                        |
+| Data fix (optional)              | Preview `SELECT`, expected row count, fix, rollback, verify query, warnings                                             |
+| Code fix (optional)              | Description and a short snippet. No patches                                                                             |
+| Draft client reply, questions    | Never sent automatically                                                                                                |
 
 - **Category is the root cause; fixes are separate.** Data damaged by a bug is a `code_bug` that also has a data fix. `data_issue` means no code path explains it.
+- **Area is where, category is why.** Services are how the code is split, not how clients see the app, so each app lists its own areas.
 - **Client-side causes are usually "likely".** The report must give a check that would confirm it. "Clear your cache" without evidence is a wrong answer.
 
 ### Limits, enforced outside the prompt
@@ -304,7 +308,7 @@ triage/server :4500 ── one agent ── read-only tools ──► app source
 
 ### App config
 
-`triage.config.yaml` lives in the target app's folder. It holds the name and description, source folder and exclusions, services and how they connect, log source, database schemas (the connection comes from a named environment variable), request-ID field, health URL and docs worth reading. `triage/` never names a specific app in its code.
+`triage.config.yaml` lives in the target app's folder. It holds the name and description, source folder and exclusions, services and how they connect, log source, database schemas (the connection comes from a named environment variable), the areas of the app as its clients see them (planned), request-ID field, health URL and docs worth reading. `triage/` never names a specific app in its code.
 
 ### Measuring it
 
@@ -312,6 +316,7 @@ Practice tickets, their setup and their expected answers live outside this repos
 
 ### Known limits
 
+- Saved cases hold client messages and email addresses in plain text, and nothing deletes them. Set a rule for that before real client data is used.
 - Local use only. The triage page has no login, so it must not be put on a network as is.
 - Docker logs disappear when containers are removed or rebuilt, so old incidents can't be investigated. The agent is told when there are no logs from the time it asks about.
 - Plain-text log lines, such as the web app's, have no level, user or request ID. They can only be found by text, service or time.
@@ -321,12 +326,15 @@ Practice tickets, their setup and their expected answers live outside this repos
 
 Phases 1 (scaffold) and 2 (demo app) are done. Phase 2 was built by a swarm of Claude Code agents, described in `docs/build-swarm.md`.
 
-The triage tool is built from the tickets in `.scratch/support-triage/issues/`, in number order:
+The triage tool is built from the tickets in `.scratch/support-triage/issues/`, in this order:
 
 1. **Prepare the app (01 to 04):** list limit fix, task delete, task history, client signals in the logs.
-2. **Core tool (05 to 10):** ticket form and case page, then the agent with code, database and log tools, the checked report, and suggested data fixes.
-3. **Support features (11 to 13):** follow-up questions, untrusted text handling, inbox and verdicts.
-4. **Prove it (14 and 15):** a second app, then measuring and tuning.
+2. **Core tool (05 to 08):** ticket form and case page, then the agent with code, database and log tools.
+3. **Name and look (16 and 17):** the rename, then a redesign as a plain work tool. They come here so the later screens are built once.
+4. **Report (09 and 10):** the checked report and suggested data fixes.
+5. **Support features (11 to 13):** follow-up questions, untrusted text handling, inbox and verdicts.
+6. **Dashboard (18):** totals across cases, once they have categories and verdicts.
+7. **Prove it (14 and 15):** a second app, then measuring and tuning.
 
 ## 10. Design decisions (interview notes)
 
@@ -344,7 +352,8 @@ The triage tool is built from the tickets in `.scratch/support-triage/issues/`, 
 - **The app is described in config** (`triage.config.yaml`), so the tool can run on another app without code changes.
 - **Live updates use server-sent events, and each event is the whole case.** Updates only go one way, so WebSockets would add nothing. A page that reconnects or refreshes gets the full state in one event, so there is no missed-event logic. The cost is resending earlier steps, which is small for one case.
 - **The triage server accepts only its own page.** It has no login, so it listens on loopback and checks two headers: `Origin` stops other websites, and `Host` stops a hostile domain that resolves to this computer (DNS rebinding).
-- **The triage page looks like a paper triage tag.** The client's message is on the tag and the strip at its foot shows the state of the run. Amber and green mean run state and nothing else, and red means something went wrong. The tokens are in `triage/web/app/globals.css`.
+- **The name is playful, the tool is not.** Bugside Manner is a pun, and the logo is a triage tag with the legs and antennae of a bug. A draft with a bug character and jokes on the page was rejected: it looked like a product for children. Engineers use this at work, so the interface stays plain. The logo uses only blue and ink, because the other colors have a meaning.
+- **The triage page looks like a paper triage tag, until ticket 17 replaces it.** The client's message is on the tag and the strip at its foot shows the state of the run. Amber and green mean run state and nothing else, and red means something went wrong. The tokens are in `triage/web/app/globals.css`.
 - **One read-only login across all schemas, for triage only.** Services still can't read each other's data. Support work needs the whole picture, so the tool gets a separate login that can't write.
 - **The triage login is granted table by table.** MySQL can't take one column out of a schema-wide grant, so hiding the password hash means naming what is allowed. The cost is running the script again after a migration adds a table, or a column to a table with a hidden one. The gain is that a new table can't be read until someone grants it. The script stops if a column it must hide is missing, because it may have been renamed.
 - **The query time limit is ours, not MySQL's.** `MAX_EXECUTION_TIME` can be raised by a hint inside the query. So the server keeps the time and ends the query with `KILL` from a second connection; closing the first one would leave it running.

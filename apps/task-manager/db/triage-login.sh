@@ -1,5 +1,5 @@
 #!/bin/bash
-# Creates the login of the support triage tool. It can only SELECT, and only
+# Creates the login of Bugside Manner, the triage tool. It can only SELECT, and only
 # the columns that are granted here. Runs inside the MySQL container, on a
 # database that already has its tables:
 #

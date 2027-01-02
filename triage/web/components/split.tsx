@@ -22,8 +22,8 @@ export function Split({ title, panel, newCase = false, children }: SplitProps) {
               href="/"
               className="flex items-center gap-2.5 font-bold underline-offset-4 hover:underline"
             >
-              <TagIcon />
-              Support triage
+              <Mark />
+              Bugside Manner
             </Link>
             {newCase && (
               <Link
@@ -45,12 +45,20 @@ export function Split({ title, panel, newCase = false, children }: SplitProps) {
   );
 }
 
-const TagIcon = () => (
-  <svg aria-hidden="true" viewBox="0 0 22 30" className="h-6">
+/** A triage tag with the legs and antennae of a bug. Also in app/icon.svg. */
+const Mark = () => (
+  <svg aria-hidden="true" viewBox="2.75 1 26.5 29" className="h-8">
+    <path
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.5"
+      strokeLinecap="round"
+      d="M13 8l-3-5M19 8l3-5M9 15H4M9 20.5H4M9 26H4M23 15h5M23 20.5h5M23 26h5"
+    />
     <path
       fill="currentColor"
       fillRule="evenodd"
-      d="M6 0h10l6 6v24H0V6zM11 4.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z"
+      d="M12.5 7h7L24 11.5V29H8V11.5zM16 11a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z"
     />
   </svg>
 );

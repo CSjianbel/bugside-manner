@@ -1,4 +1,4 @@
-# Lets the support triage tool reach MySQL. Use it on top of docker-compose.yml:
+# Lets Bugside Manner, the triage tool, reach MySQL. Use it on top of docker-compose.yml:
 #
 #   npm run triage:db      # from the repo root; also creates the read-only login
 #

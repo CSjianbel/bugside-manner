@@ -1,4 +1,4 @@
-# Describes this app to the support triage tool in triage/.
+# Describes this app to Bugside Manner, the triage tool in triage/.
 # Paths under `services` and `docs` start from the `source` folder.
 
 name: Task manager

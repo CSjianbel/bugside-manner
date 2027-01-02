@@ -2,7 +2,7 @@
 
 **Status:** ready-for-agent
 
-From the retros on support triage tickets 02 and 06, which ran at the same time in two sessions. The test boundaries below are agreed. Tickets: `issues/`.
+From the retros on `support-triage` tickets 02 and 06, which ran at the same time in two sessions. The test boundaries below are agreed. Tickets: `issues/`.
 
 ## Problem Statement
 
@@ -82,7 +82,7 @@ Every test run gets its own database, and every worktree can run its own copy of
 - **Host ports and the project name become settings**, with today's values as defaults. The allowed web origin and the web app's API address follow the ports. They are settings and not a Compose override, because Compose adds an override's ports to the default ones. Everything still listens on loopback only.
 - **A second wrapper, shaped like the database one:** start an isolated stack on free ports, run a command against it, then remove it with its data and the images it built. Ticket 02's session ran a stack this way, and reports that all 27 end-to-end tests passed twice.
 - **It gives the command the gateway address, the web address and the Compose project name.** The end-to-end tests read logs and the database through Compose, so without the project name they would read another stack's.
-- **The planned Compose file that publishes MySQL for the triage tool** (support triage ticket 07) follows the same rule.
+- **The planned Compose file that publishes MySQL for the triage tool** (`support-triage` ticket 07) follows the same rule.
 - **One Playwright test** opens, closes and deletes a task in a real browser. It runs with the end-to-end tests, against the isolated stack.
 - The rule in `CLAUDE.md` that only one worktree can run the stack is removed once this works.
 
@@ -99,7 +99,7 @@ Every test run gets its own database, and every worktree can run its own copy of
 
 - **The limit moves to where every agent tool is defined.** A result over 30,000 characters is cut at a line break and ends with a note saying so. The SDK's own cut is at 50,000 characters, and it also has a limit in tokens.
 - **Tools keep cutting in their own way first**, because "lines 1 to 80 of 300" helps the agent more than a general note. The shared limit is the safety net.
-- Do this before support triage tickets 07 and 08, which add tools.
+- Do this before `support-triage` tickets 07 and 08, which add tools.
 
 ### Knowledge
 
@@ -120,7 +120,7 @@ A good test checks what a person or agent can observe, and survives a rewrite of
 
 | Seam | Boundary                                                                                 | Catches                                                     | Misses                           |
 | ---- | ---------------------------------------------------------------------------------------- | ----------------------------------------------------------- | -------------------------------- |
-| S4   | Each agent tool, called directly (already agreed in the support triage spec)             | A result that is too large, or cut without saying so        | Changes in the SDK's limit       |
+| S4   | Each agent tool, called directly (already agreed in the `support-triage` spec)           | A result that is too large, or cut without saying so        | Changes in the SDK's limit       |
 | E1   | The database and stack commands, run as real processes with a small command inside (new) | Wrong exit code, leftover containers, two runs that collide | How GitHub's machines behave     |
 | E2   | The web app in a real browser against the running stack (new)                            | Broken navigation and real requests                         | Browsers other than the one used |
 
