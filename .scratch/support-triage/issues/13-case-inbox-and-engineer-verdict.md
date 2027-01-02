@@ -10,7 +10,7 @@
 
 **Read first:** `.scratch/support-triage/spec.md` and `CLAUDE.md`
 
-- [ ] "Cases" is in the sidebar; the list shows status, category, area, confidence, age, time taken and cost; can be filtered. Area is hidden for an app that lists none
+- [ ] "Cases" is in the top bar; the list shows status, category, area, confidence, age, time taken and cost; can be filtered. Area is hidden for an app that lists none
 - [ ] A running case can be cancelled
 - [ ] Cases left running when the server stops are shown as interrupted, with a retry
 - [ ] Verdict is right, partly right or wrong, with the actual cause; it can be edited
