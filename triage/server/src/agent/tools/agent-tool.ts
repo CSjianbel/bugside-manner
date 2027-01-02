@@ -1,15 +1,14 @@
 import { z } from "zod";
 import type { Source } from "../../contracts.js";
 import type { Sighting } from "../../cases/investigator.js";
+import { MAX_SHOWN_LENGTH } from "../../target/limits.js";
 
 /**
  * The most characters one result can have. The Agent SDK swaps anything over
  * 50,000 for a preview and a file the agent can't open, and also has a limit in
- * tokens.
+ * tokens. What isn't lines or rows is room for saying what was left out.
  */
-export const MAX_RESULT_LENGTH = 30_000;
-/** For the lines or rows in one result. The rest is for saying what was left out. */
-export const MAX_SHOWN_LENGTH = MAX_RESULT_LENGTH - 5_000;
+export const MAX_RESULT_LENGTH = MAX_SHOWN_LENGTH + 5_000;
 
 export type ToolResult = {
   /** What the agent reads. */
