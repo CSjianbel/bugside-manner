@@ -42,6 +42,33 @@ docs/
 .scratch/support-triage/    spec and tickets
 ```
 
+The triage server is grouped by feature:
+
+```
+triage/server/
+  src/
+    index.ts                starts the server
+    app.ts                  builds the Express app
+    contracts.ts            the API, shared with triage/web
+    http/                   errors, own-page-only
+    cases/                  case routes, runner, store, report check, the investigator interface
+    agent/                  the investigator that uses the Agent SDK, its instructions
+      tools/                agent-tool, code, database, log and health tools
+    target/                 the app that is investigated: config, source files, database, logs, size limit
+  tests/                    the same folders as src/; shared helpers and tests of the whole tool at the top
+```
+
+Imports go one way, and ESLint refuses the others:
+
+| Folder   | May import from   |
+| -------- | ----------------- |
+| `agent`  | `cases`, `target` |
+| `cases`  | `target`, `http`  |
+| `target` | none of them      |
+| `http`   | none of them      |
+
+Every folder may use `contracts.ts`. Only `index.ts` and `app.ts` put the parts together, and no folder imports those two.
+
 ## 3. Database
 
 There is one MySQL 8 server with one schema and one login per service. Each login has privileges only on its own schema. A service that tried to read another service's tables would get a permission error, not just break a convention.
@@ -351,6 +378,9 @@ The triage tool is built from the tickets in `.scratch/support-triage/issues/`, 
 - **Code search is literal text, not patterns.** A slow pattern would block the whole server, including the timer that stops the run.
 - **One agent, not a swarm, for triage.** In an investigation each finding decides the next step, so splitting it into roles adds hand-offs without adding value. The build swarm was different: five parts could be built in parallel against fixed contracts.
 - **The triage tool suggests, people act.** It has no way to run a fix, so a wrong answer costs reading time, not data.
+- **The triage server is grouped by feature, not by layer.** Express has no official layout. Layers (`controllers/`, `services/`, `repositories/`) fit a server that is mostly routes over tables. This one is mostly an agent and its tools, which have no controller or repository, so nearly everything would end up in `services/`.
+  - Imports go one way, so the code that reads the app doesn't know about the agent, and the case flow works with any investigator. That is what lets the tests use a scripted one. A lint rule keeps it so, because a rule that is only written down gets broken.
+  - The size limit for the lines or rows of one call is in `target`, because the database and logs cut what they return at it. The agent's limit per result is that plus room to say what was cut, so the two can't drift apart.
 - **The app is described in config** (`triage.config.yaml`), so the tool can run on another app without code changes.
 - **Live updates use server-sent events, and each event is the whole case.** Updates only go one way, so WebSockets would add nothing. A page that reconnects or refreshes gets the full state in one event, so there is no missed-event logic. The cost is resending earlier steps, which is small for one case.
 - **The triage server accepts only its own page.** It has no login, so it listens on loopback and checks two headers: `Origin` stops other websites, and `Host` stops a hostile domain that resolves to this computer (DNS rebinding).
