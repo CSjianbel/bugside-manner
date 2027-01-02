@@ -3,17 +3,28 @@ import { join } from "node:path";
 import { pino } from "pino";
 import { describe, expect, it, vi } from "vitest";
 import { createAgentInvestigator, type AgentOptions } from "../src/agent-investigator.js";
-import type { CaseView } from "../src/contracts.js";
+import type { CaseView, Evidence } from "../src/contracts.js";
 import type { Database } from "../src/database.js";
 import type { Logs } from "../src/logs.js";
 import { openSourceFiles } from "../src/source-files.js";
 import { fakeModel } from "./fake-model.js";
-import { finishedCase, openCase, report, tempDir, testApp, writeFiles } from "./helpers.js";
+import {
+  findings,
+  finishedCase,
+  openCase,
+  report,
+  tempDir,
+  testApp,
+  writeFiles,
+} from "./helpers.js";
 
 // Each test starts the real Claude process, whose first start is slow on a busy or new machine.
 vi.setConfig({ testTimeout: 30_000 });
 
-const REPORT = { calls: [{ name: "StructuredOutput", input: report }] };
+const REPORT = { calls: [{ name: "StructuredOutput", input: findings }] };
+const reportWith = (changes: object) => ({
+  calls: [{ name: "StructuredOutput", input: { ...findings, ...changes } }],
+});
 const LOOK = { calls: [{ name: "mcp__triage__app_overview", input: {} }] };
 
 /**
@@ -25,8 +36,9 @@ async function runCase(
   {
     message = "My order is gone",
     healthUrls = [],
+    areas = [],
     ...options
-  }: Partial<AgentOptions> & { message?: string; healthUrls?: string[] } = {},
+  }: Partial<AgentOptions> & { message?: string; healthUrls?: string[]; areas?: string[] } = {},
 ) {
   const dir = tempDir();
   const files = {
@@ -43,6 +55,7 @@ async function runCase(
   writeFiles(dir, files);
   const model = await fakeModel(answer);
   const app = testApp({
+    areas,
     investigator: createAgentInvestigator({
       app: {
         name: "Bookshop",
@@ -50,6 +63,7 @@ async function runCase(
         services: [{ name: "shop", folder: "shop", description: "Takes orders.", calls: [] }],
         docs: [],
         healthUrls,
+        areas,
         files: await openSourceFiles(join(dir, "app")),
       },
       log: pino({ level: "silent" }),
@@ -131,6 +145,30 @@ describe("an investigation", () => {
   });
 });
 
+describe("the report the agent is asked for", () => {
+  /** The schema of the area, as the model gets it. */
+  const areaSchema = (request: string) => {
+    const { tools } = JSON.parse(request) as {
+      tools: { name: string; input_schema: { properties: { area?: { enum: string[] } } } }[];
+    };
+    return tools.find(({ name }) => name === "StructuredOutput")!.input_schema.properties.area;
+  };
+
+  it("names an area from the app's own list, or other", async () => {
+    const view = await runCase(() => reportWith({ area: "Orders" }), { areas: ["Orders"] });
+
+    expect(areaSchema(view.requests[0]!)!.enum).toEqual(["Orders", "other"]);
+    expect(view.report!.area).toBe("Orders");
+  });
+
+  it("has no area when the app lists none", async () => {
+    const view = await runCase(() => REPORT);
+
+    expect(areaSchema(view.requests[0]!)).toBeUndefined();
+    expect(view.report).not.toHaveProperty("area");
+  });
+});
+
 describe("an investigation of an app with a database", () => {
   const database: Database = {
     listColumns: async () => [
@@ -138,7 +176,7 @@ describe("an investigation of an app with a database", () => {
     ],
     query: async (sql) => {
       if (sql.includes("nickname")) throw new Error("Unknown column 'nickname'");
-      return { columns: ["id"], rows: ["[7]"], hasMore: false };
+      return { columns: ["id", "requestId"], rows: ['[7,"req-7"]'], hasMore: false };
     },
   };
   const ask = (purpose: string, sql: string) => ({
@@ -165,7 +203,35 @@ describe("an investigation of an app with a database", () => {
       ["case", "Wrote the report"],
     ]);
     expect(view.requests[1]).toContain("shop_db.Order: id int PRI");
-    expect(view.requests[2]).toContain("[7]");
+    expect(view.requests[2]).toContain("[7,");
+  });
+
+  it("finds the queries that worked and the request IDs in their rows", async () => {
+    const cited: Evidence[] = [
+      { kind: "query", sql: "SELECT id FROM shop_db.Order", finding: "It is there." },
+      { kind: "query", sql: "SELECT nickname FROM shop_db.Order", finding: "It has a name." },
+      { kind: "request", requestId: "req-7", finding: "It made the order." },
+      { kind: "request", requestId: "7", finding: "That is the order's own ID." },
+    ];
+    const answers = [
+      ask("to find the order", "SELECT id FROM shop_db.Order"),
+      ask("to find the client", "SELECT nickname FROM shop_db.Order"),
+      reportWith({ evidence: cited }),
+    ];
+    const view = await runCase((n) => answers[n - 1], { database });
+
+    expect(view.report!.evidence.map(({ found }) => found)).toEqual([true, false, true, false]);
+  });
+
+  it("doesn't find a request ID that the agent wrote into the query itself", async () => {
+    const cited = [{ kind: "request", requestId: "req-7", finding: "It made the order." }];
+    const answers = [
+      ask("to find the request", "SELECT id, 'req-7' FROM shop_db.Order"),
+      reportWith({ evidence: cited }),
+    ];
+    const view = await runCase((n) => answers[n - 1], { database });
+
+    expect(view.report!.evidence[0]!.found).toBe(false);
   });
 });
 
@@ -175,6 +241,7 @@ describe("an investigation of an app with logs and a health address", () => {
       if (user) throw new Error("The logs could not be read: Docker isn't running");
       return {
         lines: ['2026-03-01T10:00:00.000Z shop {"requestId":"req-1","status":500}'],
+        requestIds: ["req-1"],
         total: 1,
         hiddenChecks: 0,
         searched: [{ service: "shop", lines: 9 }],
@@ -204,6 +271,17 @@ describe("an investigation of an app with logs and a health address", () => {
     expect(view.requests[1]).toContain("req-1");
     expect(view.requests[2]).toContain("could not be read");
     expect(view.requests[3]).toContain("Health now");
+  });
+
+  it("finds the request IDs in the lines it was shown, not the ones it searched for", async () => {
+    const cited: Evidence[] = [
+      { kind: "request", requestId: "req-1", finding: "It failed." },
+      { kind: "request", requestId: "req-2", finding: "It failed too." },
+    ];
+    const answers = [ask({ requestId: "req-2" }), reportWith({ evidence: cited })];
+    const view = await runCase((n) => answers[n - 1], { logs });
+
+    expect(view.report!.evidence.map(({ found }) => found)).toEqual([true, false]);
   });
 });
 

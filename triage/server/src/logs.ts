@@ -36,6 +36,8 @@ export type LogFilter = {
 export type LogMatches = {
   /** In time order. Only the last ones, if there are too many. */
   lines: string[];
+  /** The request IDs of those lines, also if a line was cut before its ID. */
+  requestIds: string[];
   /** How many lines matched, also those that aren't in `lines`. */
   total: number;
   /** Health checks that passed and would have matched. */
@@ -176,10 +178,17 @@ export function openLogs(
           continue;
         }
         total++;
-        last.add(entry.at, show(entry));
+        const requestId = field(entry, "requestId");
+        last.add({
+          at: entry.at,
+          line: show(entry),
+          requestId: requestId === undefined ? undefined : String(requestId),
+        });
       }
+      const shown = last.fitting();
       return {
-        lines: last.lines(),
+        lines: shown.map(({ line }) => line),
+        requestIds: [...new Set(shown.flatMap(({ requestId }) => requestId ?? []))],
         total,
         hiddenChecks,
         searched: [...searched].map(([name, seen]) => ({
@@ -255,25 +264,28 @@ async function* splitLines(stream: AsyncIterable<string>): AsyncGenerator<string
   if (rest) yield rest;
 }
 
+type Shown = { at: number; line: string; requestId?: string };
+
 /** Holds the latest lines without holding all of them, because logs don't arrive in time order. */
 function keepLast(max: number) {
-  let kept: { at: number; line: string }[] = [];
+  let kept: Shown[] = [];
   function tidy() {
     // Lines without a time come first. Equal times keep the order they were read in.
     kept = kept.sort((a, b) => (a.at || 0) - (b.at || 0)).slice(-max);
   }
   return {
-    add(at: number, line: string) {
-      kept.push({ at, line });
+    add(shown: Shown) {
+      kept.push(shown);
       if (kept.length >= max * 2) tidy();
     },
     /** As many of the last lines as fit in one result. */
-    lines(): string[] {
+    fitting(): Shown[] {
       tidy();
-      const lines = kept.map(({ line }) => line);
       let length = 0;
-      const tooFar = lines.findLastIndex((line) => (length += line.length + 1) > MAX_SHOWN_LENGTH);
-      return lines.slice(tooFar + 1);
+      const tooFar = kept.findLastIndex(
+        ({ line }) => (length += line.length + 1) > MAX_SHOWN_LENGTH,
+      );
+      return kept.slice(tooFar + 1);
     },
   };
 }

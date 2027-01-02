@@ -8,16 +8,39 @@ import { pino } from "pino";
 import request from "supertest";
 import { onTestFinished } from "vitest";
 import { createApp } from "../src/app.js";
-import { CaseView, type Report } from "../src/contracts.js";
+import { CaseView, type Findings, type Report } from "../src/contracts.js";
 import type { Investigator } from "../src/investigator.js";
+import { openSourceFiles } from "../src/source-files.js";
 
 export const WEB_ORIGIN = "http://localhost:3500";
 
-export const report: Report = {
+/** What a scripted investigator hands in. `testApp`'s app has the line it cites. */
+export const findings: Findings = {
   summary: "Ada can't see a task she created.",
+  severity: "medium",
+  impact: "Ada can't open the task. Anyone with more than 50 tasks has the same problem.",
+  category: "code_bug",
   cause: "The list stops at 50 tasks.",
-  evidence: [{ file: "src/list.ts", line: 12, finding: "Only 50 rows are read." }],
+  confidence: "confirmed",
+  evidence: [{ kind: "code", file: "src/list.ts", line: 12, finding: "Only 50 rows are read." }],
+  ruledOut: [{ explanation: "The task was deleted", reason: "Its row is still there." }],
   nextSteps: ["Raise the limit"],
+  codeFix: { description: "Read every row.", snippet: "rows.slice(0, total)" },
+  draftReply: "Hi Ada, your task is safe. We are looking into why the list leaves it out.",
+};
+
+/** The same, once the server has checked it. */
+export const report: Report = {
+  ...findings,
+  evidence: [
+    {
+      kind: "code",
+      file: "src/list.ts",
+      line: 12,
+      finding: "Only 50 rows are read.",
+      found: true,
+    },
+  ],
 };
 
 /** Where the made-up apps' log lines keep what is searched for. */
@@ -34,7 +57,7 @@ export const LOG_FIELDS = {
 /** An investigator that records one step and reports. */
 export const quickInvestigator: Investigator = async (_ticket, { step }) => {
   await step("Read the message", "case");
-  return report;
+  return findings;
 };
 
 /** An empty folder, removed when the test ends. */
@@ -55,9 +78,27 @@ export function writeFiles(dir: string, files: Record<string, string>) {
   }
 }
 
-export function testApp(options: { investigator?: Investigator; runsDir?: string } = {}) {
+type TestAppOptions = {
+  investigator?: Investigator;
+  runsDir?: string;
+  /** The app's source. By default one file, with the line that `findings` cites. */
+  source?: Record<string, string>;
+  areas?: string[];
+};
+
+export function testApp(options: TestAppOptions = {}) {
+  const sourceDir = tempDir();
+  writeFiles(sourceDir, options.source ?? { "src/list.ts": "// a line\n".repeat(12) });
+  const source = openSourceFiles(sourceDir);
   return createApp({
     log: pino({ level: "silent" }),
+    target: {
+      files: {
+        list: async () => (await source).list(),
+        readText: async (file) => (await source).readText(file),
+      },
+      areas: options.areas ?? [],
+    },
     investigator: options.investigator ?? quickInvestigator,
     runsDir: options.runsDir ?? tempRunsDir(),
     webOrigins: [WEB_ORIGIN],

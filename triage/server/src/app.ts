@@ -6,19 +6,22 @@ import { CreateCaseBody, type CaseView, type Ticket } from "./contracts.js";
 import { errorHandler, HttpError } from "./errors.js";
 import type { Investigator } from "./investigator.js";
 import { ownPageOnly } from "./own-page-only.js";
+import type { ReportTarget } from "./report-check.js";
 
 export type AppDeps = {
   log: Logger;
   investigator: Investigator;
+  /** The app that is investigated, to check reports against. */
+  target: ReportTarget;
   /** Folder the cases are saved in. Holds client messages, so keep it out of git. */
   runsDir: string;
   /** Browser origins of the triage page, the only site allowed to call this API. */
   webOrigins: readonly string[];
 };
 
-export function createApp({ log, investigator, runsDir, webOrigins }: AppDeps): Express {
+export function createApp({ log, investigator, target, runsDir, webOrigins }: AppDeps): Express {
   const app = express();
-  const cases = createCaseRunner({ log, investigator, store: createCaseStore(runsDir) });
+  const cases = createCaseRunner({ log, investigator, target, store: createCaseStore(runsDir) });
   app.disable("x-powered-by");
   app.use(ownPageOnly(webOrigins));
   // Room for the longest message in any script or escaping; its length is checked below.

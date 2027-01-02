@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Source } from "./contracts.js";
+import type { Sighting } from "./investigator.js";
 
 /**
  * The most characters one result can have. The Agent SDK swaps anything over
@@ -15,6 +16,8 @@ export type ToolResult = {
   text: string;
   /** What the engineer sees in the case steps. */
   step: string;
+  /** Leave it out for a tool whose results a report can't cite by request or query. */
+  sighting?: Sighting;
 };
 
 /** Something the agent can do. All of them only read. */

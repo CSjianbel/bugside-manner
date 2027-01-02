@@ -35,6 +35,13 @@ services:
     folder: services/notify
     description: Notifications for people. Owns the notify_db schema.
 
+# What people use the app for, in their words. A report names one of these, or "other".
+areas:
+  - Sign-in and accounts
+  - Teams and members
+  - Task board
+  - Notifications
+
 docs:
   - shared/src/contracts/gateway.ts
   - shared/src/contracts/tasks.ts

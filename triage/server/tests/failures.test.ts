@@ -3,9 +3,17 @@ import { appendFileSync, mkdirSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import request from "supertest";
 import { describe, expect, it } from "vitest";
-import type { Report } from "../src/contracts.js";
+import type { Findings } from "../src/contracts.js";
 import type { Investigator } from "../src/investigator.js";
-import { finishedCase, getCase, openCase, report, tempRunsDir, testApp } from "./helpers.js";
+import {
+  findings,
+  finishedCase,
+  getCase,
+  openCase,
+  report,
+  tempRunsDir,
+  testApp,
+} from "./helpers.js";
 
 /** Fails on its first run and reports on the second. */
 function failsOnce(): Investigator {
@@ -14,7 +22,7 @@ function failsOnce(): Investigator {
     runs += 1;
     await step(`Run ${runs}`, "case");
     if (runs === 1) throw new Error("The model is overloaded.");
-    return report;
+    return findings;
   };
 }
 
@@ -47,7 +55,7 @@ describe("a run that fails", () => {
   });
 
   it("fails when the report is not in the expected shape", async () => {
-    const app = testApp({ investigator: async () => ({ summary: "Half a report" }) as Report });
+    const app = testApp({ investigator: async () => ({ summary: "Half a report" }) as Findings });
 
     const { id } = await openCase(app);
 
@@ -94,7 +102,7 @@ describe("trouble with the disk", () => {
       investigator: async () => {
         // A folder where the case file is written first makes that write fail.
         mkdirSync(join(runsDir, readdirSync(runsDir)[0]!, "case.json.tmp"));
-        return report;
+        return findings;
       },
     });
     const { id } = await openCase(app);
@@ -121,7 +129,7 @@ describe("retrying", () => {
         }
         await lateStep();
         await step("Run 2", "case");
-        return report;
+        return findings;
       },
     });
     const { id } = await openCase(app);

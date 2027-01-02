@@ -1,10 +1,17 @@
 import { randomUUID } from "node:crypto";
 import type { Logger } from "pino";
 import type { CaseStore } from "./case-store.js";
-import { Report, type CaseView, type Ticket } from "./contracts.js";
+import type { CaseView, Report, Ticket } from "./contracts.js";
 import type { Investigator } from "./investigator.js";
+import { createReportCheck, type ReportTarget } from "./report-check.js";
 
-export type CaseRunnerDeps = { log: Logger; investigator: Investigator; store: CaseStore };
+export type CaseRunnerDeps = {
+  log: Logger;
+  investigator: Investigator;
+  /** The app that is investigated, to check reports against. */
+  target: ReportTarget;
+  store: CaseStore;
+};
 
 type Listener = (view: CaseView) => void;
 type Live = { view: CaseView; listeners: Set<Listener> };
@@ -21,7 +28,7 @@ function newRun(of: Pick<CaseView, "id" | "ticket"> & { createdAt?: string }): L
  * Runs investigations. A running case lives in memory and every change is
  * saved before it is shown, so what an engineer sees survives a restart.
  */
-export function createCaseRunner({ log, investigator, store }: CaseRunnerDeps) {
+export function createCaseRunner({ log, investigator, target, store }: CaseRunnerDeps) {
   const running = new Map<string, Live>();
 
   function update(live: Live, view: CaseView) {
@@ -30,7 +37,9 @@ export function createCaseRunner({ log, investigator, store }: CaseRunnerDeps) {
   }
 
   async function investigate({ id, ticket }: CaseView, live: Live): Promise<Report> {
+    const { saw, check } = createReportCheck(target);
     const result = await investigator(ticket, {
+      saw,
       async step(text, source) {
         // A step that arrives after its run ended must not land in a later run.
         if (running.get(id) !== live) return;
@@ -43,10 +52,9 @@ export function createCaseRunner({ log, investigator, store }: CaseRunnerDeps) {
         live.view = { ...live.view, usage };
       },
     });
-    const report = Report.safeParse(result);
-    if (!report.success) throw new Error("The investigation ended without a usable report.");
-    await store.saveReport(id, report.data);
-    return report.data;
+    const report = await check(result);
+    await store.saveReport(id, report);
+    return report;
   }
 
   /** Never rejects: whatever goes wrong ends up on the case, for the engineer to see. */

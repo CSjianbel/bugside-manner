@@ -61,6 +61,7 @@ export function createDatabaseTools(database: Database): AgentTool[] {
         return {
           text: [JSON.stringify(columns), ...rows, ending].join("\n"),
           step: `Queried the database ${purpose}: ${sql} (${hasMore ? "first " : ""}${found})`,
+          sighting: { query: sql, requestIds: textsIn(rows, sql) },
         };
       },
     }),
@@ -75,6 +76,15 @@ async function runQuery(database: Database, sql: string) {
   }
   if (LOCKS.test(sql)) throw new Error("A query can't lock rows, because the app may need them.");
   return database.query(sql);
+}
+
+/**
+ * Every text in the rows, because any column can hold a request ID. Leaves out
+ * what the query itself says: `SELECT 'x'` doesn't show that there is an x.
+ */
+function textsIn(rows: string[], sql: string): string[] {
+  const values = rows.flatMap((row) => JSON.parse(row) as unknown[]);
+  return values.filter((value) => typeof value === "string").filter((text) => !sql.includes(text));
 }
 
 /** Every table with its columns, or only the table names if that would be too long. */

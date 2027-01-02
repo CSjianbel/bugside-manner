@@ -35,6 +35,7 @@ export function createLogTools(logs: Logs): AgentTool[] {
         return {
           text: [...result.lines, `[${describeResult(result, filter.service)}]`].join("\n"),
           step: `Searched the logs${what}: ${shortResult(result)}`,
+          sighting: { requestIds: result.requestIds },
         };
       },
     }),

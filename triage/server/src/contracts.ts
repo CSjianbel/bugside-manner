@@ -30,31 +30,134 @@ export const Step = z.object({
 });
 export type Step = z.infer<typeof Step>;
 
-/** A place in the app's source that supports the cause. */
-export const CodeReference = z.object({
+const finding = z.string().min(1).describe("What this shows, in one sentence.");
+
+const CodeEvidence = z.object({
+  // Reports saved before there were other kinds don't name one.
+  kind: z.literal("code").default("code"),
   file: z.string().min(1).describe("Path from the source folder, exactly as the tools show it."),
   line: z.number().int().min(1),
-  finding: z.string().min(1).describe("What this line shows, in one sentence."),
+  finding,
 });
-export type CodeReference = z.infer<typeof CodeReference>;
+const RequestEvidence = z.object({
+  kind: z.literal("request"),
+  requestId: z.string().trim().min(1).describe("Exactly as the logs or a record show it."),
+  finding,
+});
+const QueryEvidence = z.object({
+  kind: z.literal("query"),
+  sql: z.string().trim().min(1).describe("A query you ran, exactly as you ran it."),
+  finding,
+});
+
+/** Something an engineer can look up to see that the cause is right. */
+export const Evidence = z.union([CodeEvidence, RequestEvidence, QueryEvidence]);
+export type Evidence = z.infer<typeof Evidence>;
+
+/** The root cause, not the fix: data damaged by a bug is a `code_bug`. */
+export const Category = z.enum([
+  "code_bug",
+  "data_issue",
+  "restore",
+  "client_environment",
+  "infrastructure",
+  "expected_behavior",
+  "needs_info",
+]);
+export type Category = z.infer<typeof Category>;
+
+export const Confidence = z.enum(["confirmed", "likely", "unknown"]);
+export type Confidence = z.infer<typeof Confidence>;
+
+export const Severity = z.enum(["low", "medium", "high"]);
+export type Severity = z.infer<typeof Severity>;
+
+/** The area of a problem that is in none of the areas the app lists. */
+export const OTHER_AREA = "other";
 
 /**
- * Also the schema the agent must fill in, so the descriptions are for it.
- * Grows into the full report of docs/plan.md section 8 in later tickets.
+ * What the agent hands in. Also the schema it must fill in, so the descriptions
+ * are for it. The server checks it, which makes it a `Report`.
  */
-export const Report = z.object({
+export const Findings = z.object({
   summary: z
     .string()
     .min(1)
     .describe("What is going on, in two or three plain sentences without technical terms."),
+  severity: Severity.describe(
+    "high: many clients can't work, data is being lost or exposed, or there is a security problem. medium: someone can't do something they need. low: an annoyance, or nothing is wrong.",
+  ),
+  impact: z
+    .string()
+    .min(1)
+    .describe(
+      "What the client can't do, and whether others are affected. Say so if you don't know, and if it is a security problem.",
+    ),
+  category: Category.describe("The root cause, not the fix."),
+  area: z
+    .string()
+    .optional()
+    .describe(
+      `The part of the app the client was using, not where the cause is. "${OTHER_AREA}" if none fits.`,
+    ),
   cause: z
     .string()
     .min(1)
-    .describe("The most likely cause and how sure you are. Say so if you could not find it."),
+    .describe("The root cause, or what you know and don't know if you could not find it."),
+  confidence: Confidence.describe(
+    "confirmed: evidence you cite proves it. likely: it fits the evidence best, but something is unproven. unknown: you could not find the cause.",
+  ),
   evidence: z
-    .array(CodeReference)
-    .describe("Lines you read that support the cause. Empty if there are none."),
-  nextSteps: z.array(z.string().min(1)).describe("What the engineer should do, in order."),
+    .array(Evidence)
+    .describe(
+      "What supports the cause. Each item is looked up afterwards. Empty if there is none.",
+    ),
+  ruledOut: z
+    .array(
+      z.object({
+        explanation: z.string().min(1).describe("What else it could have been."),
+        reason: z.string().min(1).describe("What you found that speaks against it."),
+      }),
+    )
+    .describe("Explanations you tested and dropped. Leave out any you didn't test."),
+  nextSteps: z
+    .array(z.string().min(1))
+    .describe("What the engineer should do, in order, the most important first."),
+  codeFix: z
+    .object({
+      description: z.string().min(1).describe("What to change, where, and why that fixes it."),
+      snippet: z.string().min(1).describe("The changed lines only, not a patch."),
+    })
+    .optional()
+    .describe("Only when code has to change."),
+  draftReply: z
+    .string()
+    .min(1)
+    .describe("A reply to the client, for the engineer to check and send."),
+});
+export type Findings = z.infer<typeof Findings>;
+
+/** Whether the server could look it up. That it exists doesn't prove the cause. */
+const checked = { found: z.boolean().optional() };
+
+/** What the case page shows: the findings, checked. Older reports miss the optional parts. */
+export const Report = Findings.partial({
+  severity: true,
+  impact: true,
+  category: true,
+  confidence: true,
+  ruledOut: true,
+  draftReply: true,
+}).extend({
+  evidence: z.array(
+    z.union([
+      CodeEvidence.extend(checked),
+      RequestEvidence.extend(checked),
+      QueryEvidence.extend(checked),
+    ]),
+  ),
+  /** The agent said "confirmed", but the server found none of its evidence. */
+  confidenceLowered: z.boolean().optional(),
 });
 export type Report = z.infer<typeof Report>;
 
