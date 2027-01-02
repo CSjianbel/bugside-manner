@@ -2,8 +2,8 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
-import { loadAppConfig } from "../src/app-config.js";
-import { openSourceFiles } from "../src/source-files.js";
+import { loadAppConfig } from "../src/target/app-config.js";
+import { openSourceFiles } from "../src/target/source-files.js";
 
 const TRIAGE = fileURLToPath(new URL("../..", import.meta.url));
 const APPS = join(TRIAGE, "../apps");
@@ -43,6 +43,6 @@ it("names no app in this repo, so it can work on any of them", async () => {
   }
 
   expect(patterns.length).toBeGreaterThan(0);
-  expect(listed).toContain("server/src/agent-investigator.ts");
+  expect(listed).toContain("server/src/agent/agent-investigator.ts");
   expect(found).toEqual([]);
 });

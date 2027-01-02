@@ -1,10 +1,10 @@
 import { fileURLToPath } from "node:url";
 import { pino } from "pino";
-import { createAgentInvestigator } from "./agent-investigator.js";
-import { loadAppConfig, type AppConfig } from "./app-config.js";
+import { createAgentInvestigator } from "./agent/agent-investigator.js";
+import { loadAppConfig, type AppConfig } from "./target/app-config.js";
 import { createApp } from "./app.js";
-import { openDatabase, type Database } from "./database.js";
-import { openLogs } from "./logs.js";
+import { openDatabase, type Database } from "./target/database.js";
+import { openLogs } from "./target/logs.js";
 
 // Fixed, not configurable: there is no login, so this must never be on a network.
 const HOST = "127.0.0.1";

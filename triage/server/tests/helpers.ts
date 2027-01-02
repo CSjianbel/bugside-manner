@@ -9,8 +9,8 @@ import request from "supertest";
 import { onTestFinished } from "vitest";
 import { createApp } from "../src/app.js";
 import { CaseView, type Findings, type Report } from "../src/contracts.js";
-import type { Investigator } from "../src/investigator.js";
-import { openSourceFiles } from "../src/source-files.js";
+import type { Investigator } from "../src/cases/investigator.js";
+import { openSourceFiles } from "../src/target/source-files.js";
 
 export const WEB_ORIGIN = "http://localhost:3500";
 
