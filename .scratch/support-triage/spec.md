@@ -1,4 +1,4 @@
-# Spec: support triage
+# Spec: Bugside Manner
 
 **Status:** ready-for-agent
 
@@ -10,7 +10,7 @@ Support tickets reach engineers vague and non-technical. Before anyone can fix a
 
 ## Solution
 
-An engineer pastes the message into a web page. One read-only agent investigates the app's code, database, logs and health, then gives a report: plain summary, category, cause with confidence, evidence, what was ruled out, next steps, suggested SQL if data needs fixing, and a draft reply. The engineer reviews it and acts. The tool works on another app by adding one config file.
+An engineer pastes the message into a web page. One read-only agent investigates the app's code, database, logs and health, then gives a report: plain summary, category, area of the app, cause with confidence, evidence, what was ruled out, next steps, suggested SQL if data needs fixing, and a draft reply. The engineer reviews it and acts. The tool works on another app by adding one config file.
 
 ## User Stories
 
@@ -46,6 +46,8 @@ An engineer pastes the message into a web page. One read-only agent investigates
 30. As a client, I want a clear and honest answer, so that I know what is happening.
 31. As a task manager user, I want to delete a task, so that my board stays tidy.
 32. As a task manager user in a large team, I want to see my newest tasks, so that my work doesn't seem to vanish.
+33. As an engineer, I want the report to name the area of the app, so that I can see where problems gather.
+34. As a lead, I want a dashboard of causes, areas, verdicts, time and cost, so that I know what to fix first and how far to trust the tool.
 
 ## Implementation Decisions
 
