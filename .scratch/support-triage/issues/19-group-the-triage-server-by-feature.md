@@ -4,7 +4,7 @@
 
 **Blocked by:** 09 (A complete, checked report)
 
-**Status:** needs-triage
+**Status:** done
 
 **Test at:** S3, S4 (agreed in the spec). The existing tests are the check; no new ones are needed
 
@@ -30,12 +30,12 @@ triage/server/
 
 Imports go one way: `agent` may use `cases` and `target`, `cases` may use `target`, and `target` uses neither.
 
-- [ ] The layout is in `docs/plan.md` section 2, with the reason in section 10. **Stop for approval before moving files**
-- [ ] Files are moved with `git mv` in a commit of their own, so their history can be followed
-- [ ] The case routes move out of `app.ts`
-- [ ] `database` and `logs` no longer import their size limit from the agent's tools
-- [ ] ESLint refuses an import in the wrong direction
-- [ ] `@triage/server/contracts` still works for `triage/web` without a change there
-- [ ] Saved cases are still read from and written to `triage/runs/`
-- [ ] In the tests, only imports and file paths change, not what they check
-- [ ] Typecheck, lint and the full test suite pass
+- [x] The layout is in `docs/plan.md` section 2, with the reason in section 10. **Stop for approval before moving files**
+- [x] Files are moved with `git mv` in a commit of their own, so their history can be followed
+- [x] The case routes move out of `app.ts`
+- [x] `database` and `logs` no longer import their size limit from the agent's tools
+- [x] ESLint refuses an import in the wrong direction
+- [x] `@triage/server/contracts` still works for `triage/web` without a change there
+- [x] Saved cases are still read from and written to `triage/runs/`
+- [x] In the tests, only imports and file paths change, not what they check
+- [x] Typecheck, lint and the full test suite pass
