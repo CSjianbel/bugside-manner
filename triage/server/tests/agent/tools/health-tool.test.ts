@@ -1,7 +1,7 @@
 import { createServer, type RequestListener } from "node:http";
 import type { AddressInfo } from "node:net";
 import { expect, it, onTestFinished } from "vitest";
-import { createHealthTool } from "../src/health-tool.js";
+import { createHealthTool } from "../../../src/agent/tools/health-tool.js";
 
 /** An app that answers every request like this. Returns its address. */
 async function appThat(answer: RequestListener): Promise<string> {

@@ -1,6 +1,6 @@
 import { createConnection, type Connection } from "mysql2";
 import type { DatabaseConfig } from "./app-config.js";
-import { MAX_SHOWN_LENGTH } from "./agent-tool.js";
+import { MAX_SHOWN_LENGTH } from "../agent/tools/agent-tool.js";
 
 const MAX_ROWS = 100;
 const MAX_VALUE_LENGTH = 500;

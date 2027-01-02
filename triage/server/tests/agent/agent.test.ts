@@ -2,11 +2,11 @@ import { query } from "@anthropic-ai/claude-agent-sdk";
 import { join } from "node:path";
 import { pino } from "pino";
 import { describe, expect, it, vi } from "vitest";
-import { createAgentInvestigator, type AgentOptions } from "../src/agent-investigator.js";
-import type { CaseView, Evidence } from "../src/contracts.js";
-import type { Database } from "../src/database.js";
-import type { Logs } from "../src/logs.js";
-import { openSourceFiles } from "../src/source-files.js";
+import { createAgentInvestigator, type AgentOptions } from "../../src/agent/agent-investigator.js";
+import type { CaseView, Evidence } from "../../src/contracts.js";
+import type { Database } from "../../src/target/database.js";
+import type { Logs } from "../../src/target/logs.js";
+import { openSourceFiles } from "../../src/target/source-files.js";
 import { fakeModel } from "./fake-model.js";
 import {
   findings,
@@ -16,7 +16,7 @@ import {
   tempDir,
   testApp,
   writeFiles,
-} from "./helpers.js";
+} from "../helpers.js";
 
 // Each test starts the real Claude process, whose first start is slow on a busy or new machine.
 vi.setConfig({ testTimeout: 30_000 });

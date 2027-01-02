@@ -4,9 +4,9 @@ import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync } from "node:f
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { createLogTools } from "../src/log-tools.js";
-import { openLogs } from "../src/logs.js";
-import { LOG_FIELDS as FIELDS, writeFiles } from "./helpers.js";
+import { createLogTools } from "../../../src/agent/tools/log-tools.js";
+import { openLogs } from "../../../src/target/logs.js";
+import { LOG_FIELDS as FIELDS, writeFiles } from "../../helpers.js";
 
 /** `npm run with-test-db` starts this container. Its image is already here, so nothing is downloaded. */
 const { TEST_DB_CONTAINER } = process.env;

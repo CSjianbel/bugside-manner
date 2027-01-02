@@ -3,8 +3,8 @@ import { appendFileSync, mkdirSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import request from "supertest";
 import { describe, expect, it } from "vitest";
-import type { Findings } from "../src/contracts.js";
-import type { Investigator } from "../src/investigator.js";
+import type { Findings } from "../../src/contracts.js";
+import type { Investigator } from "../../src/cases/investigator.js";
 import {
   findings,
   finishedCase,
@@ -13,7 +13,7 @@ import {
   report,
   tempRunsDir,
   testApp,
-} from "./helpers.js";
+} from "../helpers.js";
 
 /** Fails on its first run and reports on the second. */
 function failsOnce(): Investigator {

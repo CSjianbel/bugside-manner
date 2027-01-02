@@ -1,8 +1,8 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { createLogTools } from "../src/log-tools.js";
-import { openLogs } from "../src/logs.js";
-import { LOG_FIELDS as FIELDS, tempDir, writeFiles } from "./helpers.js";
+import { createLogTools } from "../../../src/agent/tools/log-tools.js";
+import { openLogs } from "../../../src/target/logs.js";
+import { LOG_FIELDS as FIELDS, tempDir, writeFiles } from "../../helpers.js";
 
 /** One line of a made-up app's log, a number of seconds after 10:00. */
 function line(seconds: number, service: string, fields: object = {}): string {

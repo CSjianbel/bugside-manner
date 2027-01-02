@@ -1,8 +1,8 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { loadAppConfig } from "../src/app-config.js";
-import { tempDir } from "./helpers.js";
+import { loadAppConfig } from "../../src/target/app-config.js";
+import { tempDir } from "../helpers.js";
 
 const VALID = `
 name: Bookshop

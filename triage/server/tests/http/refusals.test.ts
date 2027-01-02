@@ -1,7 +1,7 @@
 import { readdirSync } from "node:fs";
 import request from "supertest";
 import { describe, expect, it } from "vitest";
-import { openCase, tempRunsDir, testApp, WEB_ORIGIN } from "./helpers.js";
+import { openCase, tempRunsDir, testApp, WEB_ORIGIN } from "../helpers.js";
 
 const TOO_LONG = "This message is too long. Keep it under 20,000 characters.";
 

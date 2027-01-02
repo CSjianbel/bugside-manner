@@ -1,6 +1,6 @@
 import { z } from "zod";
-import type { Source } from "./contracts.js";
-import type { Sighting } from "./investigator.js";
+import type { Source } from "../../contracts.js";
+import type { Sighting } from "../../cases/investigator.js";
 
 /**
  * The most characters one result can have. The Agent SDK swaps anything over

@@ -1,9 +1,9 @@
 import { symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { createCodeTools } from "../src/code-tools.js";
-import { openSourceFiles } from "../src/source-files.js";
-import { tempDir, writeFiles } from "./helpers.js";
+import { createCodeTools } from "../../../src/agent/tools/code-tools.js";
+import { openSourceFiles } from "../../../src/target/source-files.js";
+import { tempDir, writeFiles } from "../../helpers.js";
 
 const SECRET = "hunter2";
 

@@ -1,12 +1,12 @@
 import express, { type Express } from "express";
 import type { Logger } from "pino";
-import { createCaseRunner } from "./case-runner.js";
-import { createCaseStore } from "./case-store.js";
+import { createCaseRunner } from "./cases/case-runner.js";
+import { createCaseStore } from "./cases/case-store.js";
 import { CreateCaseBody, type CaseView, type Ticket } from "./contracts.js";
-import { errorHandler, HttpError } from "./errors.js";
-import type { Investigator } from "./investigator.js";
-import { ownPageOnly } from "./own-page-only.js";
-import type { ReportTarget } from "./report-check.js";
+import { errorHandler, HttpError } from "./http/errors.js";
+import type { Investigator } from "./cases/investigator.js";
+import { ownPageOnly } from "./http/own-page-only.js";
+import type { ReportTarget } from "./cases/report-check.js";
 
 export type AppDeps = {
   log: Logger;

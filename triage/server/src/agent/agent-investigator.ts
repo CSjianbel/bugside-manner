@@ -9,18 +9,18 @@ import {
 import { once } from "node:events";
 import type { Logger } from "pino";
 import { z } from "zod";
-import type { AgentTool } from "./agent-tool.js";
-import type { AppConfig } from "./app-config.js";
-import { createCodeTools } from "./code-tools.js";
-import type { Findings } from "./contracts.js";
-import { createDatabaseTools } from "./database-tools.js";
-import type { Database } from "./database.js";
-import { createHealthTool } from "./health-tool.js";
+import type { AgentTool } from "./tools/agent-tool.js";
+import type { AppConfig } from "../target/app-config.js";
+import { createCodeTools } from "./tools/code-tools.js";
+import type { Findings } from "../contracts.js";
+import { createDatabaseTools } from "./tools/database-tools.js";
+import type { Database } from "../target/database.js";
+import { createHealthTool } from "./tools/health-tool.js";
 import { describeTicket, INSTRUCTIONS } from "./instructions.js";
-import type { Investigator } from "./investigator.js";
-import { createLogTools } from "./log-tools.js";
-import type { Logs } from "./logs.js";
-import { findingsSchema } from "./report-check.js";
+import type { Investigator } from "../cases/investigator.js";
+import { createLogTools } from "./tools/log-tools.js";
+import type { Logs } from "../target/logs.js";
+import { findingsSchema } from "../cases/report-check.js";
 
 /** What one run may use. Each limit stops the run by itself. */
 export type Limits = { turns: number; usd: number; minutes: number };

@@ -1,6 +1,6 @@
 import type { ErrorRequestHandler } from "express";
 import type { Logger } from "pino";
-import { MESSAGE_TOO_LONG, type ErrorResponse } from "./contracts.js";
+import { MESSAGE_TOO_LONG, type ErrorResponse } from "../contracts.js";
 
 /** An error with an HTTP status and a stable code, safe to show to the caller. */
 export class HttpError extends Error {

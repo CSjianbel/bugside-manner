@@ -1,4 +1,4 @@
-import type { Ticket } from "./contracts.js";
+import type { Ticket } from "../contracts.js";
 
 /**
  * How to investigate, for any app. Never add a hint about one app, ticket or

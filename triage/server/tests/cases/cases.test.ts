@@ -3,7 +3,7 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import request from "supertest";
 import { describe, expect, it } from "vitest";
-import type { Ticket } from "../src/contracts.js";
+import type { Ticket } from "../../src/contracts.js";
 import {
   findings,
   finishedCase,
@@ -13,7 +13,7 @@ import {
   report,
   tempRunsDir,
   testApp,
-} from "./helpers.js";
+} from "../helpers.js";
 
 describe("opening a case", () => {
   it("starts a run and returns the case straight away", async () => {

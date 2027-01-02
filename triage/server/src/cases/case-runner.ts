@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Logger } from "pino";
 import type { CaseStore } from "./case-store.js";
-import type { CaseView, Report, Ticket } from "./contracts.js";
+import type { CaseView, Report, Ticket } from "../contracts.js";
 import type { Investigator } from "./investigator.js";
 import { createReportCheck, type ReportTarget } from "./report-check.js";
 

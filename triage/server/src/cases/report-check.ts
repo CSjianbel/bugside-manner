@@ -1,8 +1,8 @@
 import { z } from "zod";
-import type { AppConfig } from "./app-config.js";
-import { Findings, OTHER_AREA, type Evidence, type Report } from "./contracts.js";
+import type { AppConfig } from "../target/app-config.js";
+import { Findings, OTHER_AREA, type Evidence, type Report } from "../contracts.js";
 import type { Sighting } from "./investigator.js";
-import { linesOf, type SourceFiles } from "./source-files.js";
+import { linesOf, type SourceFiles } from "../target/source-files.js";
 
 /** What a report is checked against. */
 export type ReportTarget = Pick<AppConfig, "areas"> & {

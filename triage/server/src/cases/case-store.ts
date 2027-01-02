@@ -1,7 +1,7 @@
 import { appendFile, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
-import { CaseRecord, Report, Step, type CaseView } from "./contracts.js";
+import { CaseRecord, Report, Step, type CaseView } from "../contracts.js";
 
 const CaseId = z.uuid();
 

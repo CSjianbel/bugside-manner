@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { count, defineTool, MAX_RESULT_LENGTH, type AgentTool } from "./agent-tool.js";
-import type { Column, Database } from "./database.js";
+import type { Column, Database } from "../../target/database.js";
 
 /** What reading starts with. The login is the real limit; this only explains it sooner. */
 const READS = /^[\s(]*(select|with|show|describe|desc|explain)\b/i;

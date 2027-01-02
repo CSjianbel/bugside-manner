@@ -1,8 +1,8 @@
 import { posix } from "node:path";
 import { z } from "zod";
 import { defineTool, MAX_SHOWN_LENGTH, type AgentTool } from "./agent-tool.js";
-import type { AppConfig } from "./app-config.js";
-import { isInFolder, linesOf } from "./source-files.js";
+import type { AppConfig } from "../../target/app-config.js";
+import { isInFolder, linesOf } from "../../target/source-files.js";
 
 const MAX_LISTED = 400;
 const MAX_LINES = 400;

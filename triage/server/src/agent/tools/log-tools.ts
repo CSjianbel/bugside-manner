@@ -1,6 +1,12 @@
 import { z } from "zod";
 import { count, defineTool, type AgentTool } from "./agent-tool.js";
-import { LEVELS, type Coverage, type LogFilter, type LogMatches, type Logs } from "./logs.js";
+import {
+  LEVELS,
+  type Coverage,
+  type LogFilter,
+  type LogMatches,
+  type Logs,
+} from "../../target/logs.js";
 
 const text = z.string().trim().min(1).optional();
 const time = z.iso.datetime({ offset: true }).optional();

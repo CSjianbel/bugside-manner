@@ -3,7 +3,7 @@ import { once } from "node:events";
 import { createReadStream } from "node:fs";
 import { addAbortSignal } from "node:stream";
 import { stripVTControlCharacters } from "node:util";
-import { MAX_SHOWN_LENGTH } from "./agent-tool.js";
+import { MAX_SHOWN_LENGTH } from "../agent/tools/agent-tool.js";
 import type { LogsConfig } from "./app-config.js";
 
 const MAX_LINES = 100;

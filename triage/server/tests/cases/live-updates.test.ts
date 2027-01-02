@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it, onTestFinished } from "vitest";
-import { CaseView } from "../src/contracts.js";
+import { CaseView } from "../../src/contracts.js";
 import {
   findings,
   finishedCase,
@@ -12,7 +12,7 @@ import {
   testApp,
   WEB_ORIGIN,
   type App,
-} from "./helpers.js";
+} from "../helpers.js";
 
 /** Follows a case the way the page does. `next()` is undefined once the stream ends. */
 async function follow(app: App, id: string) {

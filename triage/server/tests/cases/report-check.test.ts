@@ -1,9 +1,9 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import type { Evidence, Findings } from "../src/contracts.js";
-import type { Sighting } from "../src/investigator.js";
-import { findings, finishedCase, getCase, openCase, tempRunsDir, testApp } from "./helpers.js";
+import type { Evidence, Findings } from "../../src/contracts.js";
+import type { Sighting } from "../../src/cases/investigator.js";
+import { findings, finishedCase, getCase, openCase, tempRunsDir, testApp } from "../helpers.js";
 
 /** Runs one case whose investigator came across `saw` and hands in `changes`. */
 async function reportOf(

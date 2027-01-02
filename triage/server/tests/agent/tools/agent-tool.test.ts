@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { defineTool } from "../src/agent-tool.js";
+import { defineTool } from "../../../src/agent/tools/agent-tool.js";
 
 /** A made-up tool that answers with whatever it is given, and knows nothing about limits. */
 const echo = defineTool({

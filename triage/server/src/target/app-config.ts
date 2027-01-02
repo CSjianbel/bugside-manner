@@ -2,7 +2,7 @@ import { readFile, stat } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { parseDocument } from "yaml";
 import { z } from "zod";
-import { OTHER_AREA } from "./contracts.js";
+import { OTHER_AREA } from "../contracts.js";
 import { isInFolder, openSourceFiles, type SourceFiles } from "./source-files.js";
 
 const text = z.string("is missing or isn't text").trim().min(1, "is empty");

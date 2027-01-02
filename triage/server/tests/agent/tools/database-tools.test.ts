@@ -1,8 +1,8 @@
 import { createConnection, type Connection } from "mysql2/promise";
 import { connect, createServer, type AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
-import { createDatabaseTools } from "../src/database-tools.js";
-import { openDatabase } from "../src/database.js";
+import { createDatabaseTools } from "../../../src/agent/tools/database-tools.js";
+import { openDatabase } from "../../../src/target/database.js";
 
 /** `npm run with-test-db` starts this MySQL and says where it is. */
 const { TEST_DB_HOST, TEST_DB_PORT } = process.env;

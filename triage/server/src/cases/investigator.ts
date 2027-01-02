@@ -1,4 +1,4 @@
-import type { Findings, Source, Ticket, Usage } from "./contracts.js";
+import type { Findings, Source, Ticket, Usage } from "../contracts.js";
 
 /** What a tool came across, for checking what the report cites. */
 export type Sighting = {
