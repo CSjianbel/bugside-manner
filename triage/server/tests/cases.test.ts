@@ -1,4 +1,6 @@
 import { randomUUID } from "node:crypto";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 import request from "supertest";
 import { describe, expect, it } from "vitest";
 import type { Ticket } from "../src/contracts.js";
@@ -26,8 +28,8 @@ describe("opening a case", () => {
     const app = testApp({
       investigator: async (ticket, { step }) => {
         seen.push(ticket);
-        await step("Read the message");
-        await step("Looked for the task");
+        await step("Read the message", "case");
+        await step("Looked for the task", "database");
         return report;
       },
     });
@@ -37,7 +39,10 @@ describe("opening a case", () => {
 
     expect(seen).toEqual([{ message: "My task is gone" }]);
     expect(finished.status).toBe("done");
-    expect(finished.steps.map((s) => s.text)).toEqual(["Read the message", "Looked for the task"]);
+    expect(finished.steps).toMatchObject([
+      { text: "Read the message", source: "case" },
+      { text: "Looked for the task", source: "database" },
+    ]);
     expect(finished.report).toEqual(report);
     expect(finished.finishedAt! >= finished.startedAt).toBe(true);
   });
@@ -47,7 +52,7 @@ describe("opening a case", () => {
     const reached = gate();
     const app = testApp({
       investigator: async (_ticket, { step }) => {
-        await step("Read the message");
+        await step("Read the message", "case");
         reached.open();
         await opened;
         return report;
@@ -71,6 +76,17 @@ describe("opening a case", () => {
     const finished = await finishedCase(app, id);
 
     expect(await getCase(testApp({ runsDir }), id)).toEqual(finished);
+  });
+
+  it("still opens a case saved before steps had a source", async () => {
+    const runsDir = tempRunsDir();
+    const app = testApp({ runsDir, investigator: async () => report });
+    const { id } = await openCase(app);
+    await finishedCase(app, id);
+    const old = { at: "2026-12-23T09:30:04.000Z", text: "Read the message" };
+    writeFileSync(join(runsDir, id, "steps.jsonl"), `${JSON.stringify(old)}\n`);
+
+    expect(await getCase(app, id)).toMatchObject({ status: "done", steps: [old], report });
   });
 
   it.each([randomUUID(), "nope", "..%2F..%2Fpackage.json"])(

@@ -12,7 +12,7 @@ function failsOnce(): Investigator {
   let runs = 0;
   return async (_ticket, { step }) => {
     runs += 1;
-    await step(`Run ${runs}`);
+    await step(`Run ${runs}`, "case");
     if (runs === 1) throw new Error("The model is overloaded.");
     return report;
   };
@@ -116,11 +116,11 @@ describe("retrying", () => {
       investigator: async (_ticket, { step }) => {
         runs += 1;
         if (runs === 1) {
-          lateStep = () => step("Too late");
+          lateStep = () => step("Too late", "case");
           throw new Error("Timed out");
         }
         await lateStep();
-        await step("Run 2");
+        await step("Run 2", "case");
         return report;
       },
     });

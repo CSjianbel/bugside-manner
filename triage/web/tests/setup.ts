@@ -6,6 +6,13 @@ import { afterEach, vi } from "vitest";
 globalThis.fetch = (input) =>
   Promise.reject(new TypeError(`Unstubbed request in a test: ${String(input)}`));
 
+// jsdom has no layout, so nothing ever changes size.
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
+
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();

@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { pino } from "pino";
 import { describe, expect, it, vi } from "vitest";
 import { createAgentInvestigator, type AgentOptions } from "../src/agent-investigator.js";
+import type { CaseView } from "../src/contracts.js";
 import type { Database } from "../src/database.js";
 import type { Logs } from "../src/logs.js";
 import { openSourceFiles } from "../src/source-files.js";
@@ -67,6 +68,9 @@ async function runCase(
   return { ...finished, requests: model.requests, sent: model.requests.join("\n") };
 }
 
+/** Where each step looked, and what it says. */
+const stepsOf = (view: CaseView) => view.steps.map(({ source, text }) => [source, text]);
+
 describe("an investigation", () => {
   it("lets the agent read the code, shows each step and ends with its report", async () => {
     const answers = [
@@ -79,11 +83,11 @@ describe("an investigation", () => {
 
     expect(view.error).toBeUndefined();
     expect(view.report).toEqual(report);
-    expect(view.steps.map((s) => s.text)).toEqual([
-      "Looked at how the app is built",
-      'Searched the code for "limit": 1 match',
-      "Read shop/orders.ts",
-      "Wrote the report",
+    expect(stepsOf(view)).toEqual([
+      ["code", "Looked at how the app is built"],
+      ["code", 'Searched the code for "limit": 1 match'],
+      ["code", "Read shop/orders.ts"],
+      ["case", "Wrote the report"],
     ]);
     expect(view.requests[0]).toContain("My order is gone");
     expect(view.requests[3]).toContain("1: export const LIMIT = 10;");
@@ -151,11 +155,14 @@ describe("an investigation of an app with a database", () => {
     const view = await runCase((n) => answers[n - 1], { database });
 
     expect(view.error).toBeUndefined();
-    expect(view.steps.map((s) => s.text)).toEqual([
-      "Looked at the database schema: 1 table",
-      "Queried the database to find the order: SELECT id FROM shop_db.Order (1 row)",
-      "Failed: The query to find the client failed. Unknown column 'nickname'\nThe query: SELECT nickname FROM shop_db.Order",
-      "Wrote the report",
+    expect(stepsOf(view)).toEqual([
+      ["database", "Looked at the database schema: 1 table"],
+      ["database", "Queried the database to find the order: SELECT id FROM shop_db.Order (1 row)"],
+      [
+        "database",
+        "Failed: The query to find the client failed. Unknown column 'nickname'\nThe query: SELECT nickname FROM shop_db.Order",
+      ],
+      ["case", "Wrote the report"],
     ]);
     expect(view.requests[1]).toContain("shop_db.Order: id int PRI");
     expect(view.requests[2]).toContain("[7]");
@@ -188,11 +195,11 @@ describe("an investigation of an app with logs and a health address", () => {
     const view = await runCase((n) => answers[n - 1], { logs, healthUrls });
 
     expect(view.error).toBeUndefined();
-    expect(view.steps.map((s) => s.text)).toEqual([
-      'Searched the logs for "orders": 1 line',
-      "Failed: The logs could not be read: Docker isn't running",
-      "Checked the app's health: http://127.0.0.1:9/ready no answer",
-      "Wrote the report",
+    expect(stepsOf(view)).toEqual([
+      ["logs", 'Searched the logs for "orders": 1 line'],
+      ["logs", "Failed: The logs could not be read: Docker isn't running"],
+      ["health", "Checked the app's health: http://127.0.0.1:9/ready no answer"],
+      ["case", "Wrote the report"],
     ]);
     expect(view.requests[1]).toContain("req-1");
     expect(view.requests[2]).toContain("could not be read");

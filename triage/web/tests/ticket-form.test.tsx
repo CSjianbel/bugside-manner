@@ -1,8 +1,9 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { CasePage } from "@/components/case-page";
 import { TicketForm } from "@/components/ticket-form";
-import { apiError, CASE_ID, caseView, fakeServer, json, networkFailure } from "./helpers";
+import { apiError, CASE_ID, caseView, fakeServer, json, networkFailure, report } from "./helpers";
 
 const push = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
@@ -26,6 +27,26 @@ describe("pasting a ticket", () => {
 
     await waitFor(() => expect(push).toHaveBeenCalledWith(`/cases/${CASE_ID}`));
     expect(server.calls).toEqual([{ route: ROUTE, body: { message: "My task is gone." } }]);
+  });
+
+  it("shows the new case at once, and loads it afresh the next time", async () => {
+    const server = fakeServer({ [ROUTE]: () => json(201, caseView()) });
+    const user = userEvent.setup();
+    const form = render(<TicketForm />);
+    await user.type(message(), "Help");
+    await user.click(submit());
+    await waitFor(() => expect(push).toHaveBeenCalled());
+    form.unmount();
+
+    const page = render(<CasePage id={CASE_ID} />);
+    expect(screen.getByRole("status")).toHaveTextContent("Investigating");
+    page.unmount();
+
+    server.routes[`GET /api/cases/${CASE_ID}`] = () =>
+      json(200, caseView({ status: "done", report }));
+    render(<CasePage id={CASE_ID} />);
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(await screen.findByText(report.summary)).toBeInTheDocument();
   });
 
   it("sends the sender's email when there is one", async () => {

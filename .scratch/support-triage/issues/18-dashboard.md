@@ -13,7 +13,7 @@
 The server works out the totals from the saved case files.
 
 - [ ] Mockup shown to the user. **Stop for approval before building**
-- [ ] "Dashboard" is in the sidebar
+- [ ] "Dashboard" is in the top bar
 - [ ] Cases over time, by category and by area; area is hidden for an app that lists none
 - [ ] How often reports were right, partly right or wrong, split by confidence. This answers whether "confirmed" can be trusted
 - [ ] Typical time and cost per case, and how many cases ended in failure. A retry overwrites the run before it, so the page says that earlier failures and their cost aren't counted

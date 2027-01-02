@@ -31,10 +31,10 @@ export function createCaseRunner({ log, investigator, store }: CaseRunnerDeps) {
 
   async function investigate({ id, ticket }: CaseView, live: Live): Promise<Report> {
     const result = await investigator(ticket, {
-      async step(text) {
+      async step(text, source) {
         // A step that arrives after its run ended must not land in a later run.
         if (running.get(id) !== live) return;
-        const step = { at: now(), text };
+        const step = { at: now(), text, source };
         await store.appendStep(id, step);
         update(live, { ...live.view, steps: [...live.view.steps, step] });
       },

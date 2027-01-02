@@ -48,7 +48,7 @@ function steppedApp(steps: string[]) {
     investigator: async (_ticket, { step }) => {
       for (const [i, text] of steps.entries()) {
         await gates[i]!.opened;
-        await step(text);
+        await step(text, "case");
       }
       await gates[steps.length]!.opened;
       return report;

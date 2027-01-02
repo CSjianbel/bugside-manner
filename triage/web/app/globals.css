@@ -1,213 +1,442 @@
 @import "tailwindcss";
 
 /*
- * The theme is a paper triage tag: a card with a punched hole and tear-off
- * colored strips. The client's message is on the tag, and the strip at its foot
- * is the state of the run. Ceil is the blue of hospital scrubs.
+ * Deep blue holds the case and the trace of its run; what was found is on a
+ * light sheet below. Ceil is the blue of hospital scrubs, and the line of the
+ * trace is drawn in it.
  *
  * Amber and green mean the state of a run and nothing else. Red means something
  * went wrong.
  */
 @theme {
+  --color-stage: #161a42;
+  --color-stage-raised: #20265a;
+  --color-lane: #323a78;
+  --color-edge: #4b5494;
   --color-ceil: #96a9e2;
-  --color-sheet: #f5f7fd;
+  /* Quiet text on the stage, and the quietest. */
+  --color-mist: #aab6e6;
+  --color-haze: #8c97ca;
+
+  --color-sheet: #f3f5fc;
   --color-paper: #ffffff;
-  --color-field: #eef2fc;
-  --color-ink: #1b1f4b;
-  --color-ink-soft: #4c5383;
-  /* Edges of fields and marks: at least 3:1 on paper, field and sheet. */
+  --color-tint: #dfe5f8;
+  --color-line: #d8def0;
   --color-control: #6f78ab;
-  --color-line: #d3daf0;
+  --color-ink: #1b1f4b;
+  --color-ink-soft: #515a86;
+  --color-placeholder: #646c94;
+  --color-action: #3a54dc;
+  --color-action-deep: #2c44c4;
 
   --color-working: #ffc42e;
   --color-ready: #63d69f;
   --color-stop: #c62a20;
-  --color-stop-wash: #fdeeec;
+  --color-stop-wash: #fdf0ee;
+  /* Red that can be seen on the stage. */
+  --color-stop-bright: #ff8d80;
 
   --text-small: 0.9375rem;
   --text-small--line-height: 1.4rem;
-  --text-client: 1.1875rem;
-  --text-client--line-height: 1.9rem;
-  --text-strip: 1.25rem;
-  --text-strip--line-height: 1.6rem;
-  --text-lead: 1.75rem;
-  --text-lead--line-height: 2.2rem;
-  --text-lead--letter-spacing: -0.015em;
-  /* Keeps both pages' titles on one line on a desktop, so the tag stays in place. */
-  --text-title: clamp(2.125rem, 3.4vw, 3rem);
-  --text-title--line-height: 1.05;
-  --text-title--letter-spacing: -0.03em;
+  --text-now: clamp(1.3125rem, 2.2vw, 1.6875rem);
+  --text-now--line-height: 1.3;
+  --text-now--letter-spacing: -0.015em;
+  --text-summary: clamp(1.5rem, 2.4vw, 1.8125rem);
+  --text-summary--line-height: 1.28;
+  --text-summary--letter-spacing: -0.018em;
+  --text-clock: clamp(2.75rem, 5vw, 3.75rem);
+  --text-clock--line-height: 1;
+  --text-clock--letter-spacing: -0.03em;
+  --text-title: clamp(2.125rem, 4.3vw, 3.625rem);
+  --text-title--line-height: 1.04;
+  --text-title--letter-spacing: -0.025em;
+
+  --ease-settle: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 @theme inline {
-  --font-sans: var(--font-atkinson), system-ui, sans-serif;
-  --font-client: var(--font-literata), Georgia, serif;
+  --font-sans: var(--font-mona), system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, monospace;
 }
 
 @layer base {
   html {
     color-scheme: light;
-    background-color: var(--color-sheet);
+    background-color: var(--color-stage);
   }
 
   body {
     color: var(--color-ink);
-    line-height: 1.6;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.55;
   }
 
   :focus-visible {
-    outline: 3px solid var(--color-ink);
+    outline: 3px solid var(--color-action);
     outline-offset: 2px;
+  }
+
+  ::placeholder {
+    color: var(--color-placeholder);
+    opacity: 1;
   }
 }
 
 @layer components {
-  /* Clipped corners and a real hole: the panel shows through both. */
-  .tag {
-    --hole: 0.625rem;
-    --hole-y: 2.25rem;
-    --corner: 2.25rem;
-    --tag-inset: 1.25rem;
-    display: flex;
-    flex-direction: column;
-    padding-top: calc(var(--hole-y) * 2 - 0.5rem);
-    background: radial-gradient(
-        circle at 50% var(--hole-y),
-        var(--color-line) calc(var(--hole) + 0.375rem),
-        transparent calc(var(--hole) + 0.375rem + 0.5px)
-      )
-      var(--color-paper);
-    clip-path: polygon(
-      var(--corner) 0,
-      calc(100% - var(--corner)) 0,
-      100% var(--corner),
-      100% 100%,
-      0 100%,
-      0 var(--corner)
-    );
-    mask: radial-gradient(
-      circle at 50% var(--hole-y),
-      transparent var(--hole),
-      #000 calc(var(--hole) + 0.5px)
-    );
+  .wrap {
+    width: min(73.75rem, 100% - 2.25rem);
+    margin-inline: auto;
+  }
+
+  @media (width >= 48rem) {
+    .wrap {
+      width: min(73.75rem, 100% - 5rem);
+    }
+  }
+
+  .stage {
+    background-color: var(--color-stage);
+  }
+
+  /* Not inside the white box of the form, where this would be too faint. */
+  .stage nav :focus-visible {
+    outline-color: var(--color-ceil);
+  }
+
+  .composer {
+    border-radius: 1.125rem;
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+  }
+
+  .composer:has(textarea:focus-visible) {
+    outline: 4px solid var(--color-ceil);
+  }
+
+  /* The trace: names on the left, and the lanes that the line moves between. */
+  .trace {
+    --row: 1.875rem;
+    display: grid;
+    grid-template-columns: 4.875rem minmax(0, 1fr);
   }
 
   @media (width >= 40rem) {
-    .tag {
-      --tag-inset: 1.75rem;
+    .trace {
+      --row: 2.25rem;
+      grid-template-columns: 6rem minmax(0, 1fr);
     }
   }
 
-  /* The same size on every page, so it stays put from the form to the case. */
-  @media (width >= 64rem) {
-    .tag {
-      flex: 1;
-      max-height: 46rem;
-    }
-  }
-
-  /* A shade at the foot while there is more to read; the paper covers it at the end. */
-  .scroll-cue {
-    background:
-      linear-gradient(transparent, var(--color-paper) 60%) bottom / 100% 4rem no-repeat local,
-      linear-gradient(transparent, var(--color-line)) bottom / 100% 2rem no-repeat scroll;
-  }
-
-  /* The dots above a strip are the perforation it tears along. */
-  .strip {
+  .trace-name {
     display: flex;
-    flex-shrink: 0;
     align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-    width: 100%;
-    min-height: 4.75rem;
-    border-top: 0.25rem dotted var(--color-ceil);
-    background-clip: padding-box;
-    padding: 0.75rem var(--tag-inset);
-    font-size: var(--text-strip);
-    line-height: var(--text-strip--line-height);
-    font-weight: 700;
-    text-align: left;
-    transition: background-color 200ms;
+    height: var(--row);
+    font-size: 0.875rem;
+    font-weight: 550;
+    color: var(--color-mist);
+    transition: color 300ms;
   }
 
-  /* The tag clips anything outside it, so the ring goes inside. */
-  .strip:focus-visible {
-    outline-color: var(--color-paper);
-    outline-offset: -0.625rem;
+  .trace-name[data-current] {
+    color: var(--color-paper);
   }
 
-  .field {
-    width: 100%;
-    border-bottom: 2px solid var(--color-control);
-    border-radius: 0.25rem 0.25rem 0 0;
-    background-color: var(--color-field);
-    padding-inline: 1rem;
-  }
-
-  .field[aria-invalid="true"] {
-    border-color: var(--color-stop);
-  }
-
-  /* One mark per step, joined in the order they happen. */
-  .trail li {
+  /* The margin keeps the end of the line, which has a width, inside the page. */
+  .trace-plot {
     position: relative;
-    padding: 0 0 1.125rem 2rem;
+    margin-right: 0.625rem;
   }
 
-  .trail li:last-child {
-    padding-bottom: 0;
+  .trace:has(.trace-foot) {
+    margin-bottom: 1.5rem;
   }
 
-  .trail li::before {
-    content: "";
+  .trace-plot > :is(span, p) {
+    --y: calc(var(--row) * (var(--lane) + 0.5));
     position: absolute;
-    top: 0.4em;
+    top: var(--y);
+  }
+
+  .trace-lane {
+    right: -0.625rem;
     left: 0;
-    width: 0.8125rem;
-    height: 0.8125rem;
-    border: 2px solid var(--color-ink);
-    border-radius: 50%;
-    background-color: var(--color-ink);
+    border-top: 1.5px solid var(--color-lane);
+    translate: 0 -50%;
   }
 
-  .trail li:not(:last-child)::after {
+  .trace-plot svg {
+    position: absolute;
+    top: calc(var(--row) / 2);
+    width: 100%;
+    height: calc(100% - var(--row));
+    overflow: visible;
+  }
+
+  .trace-plot path {
+    fill: none;
+    stroke: var(--color-ceil);
+    stroke-width: 2.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .trace-mark {
+    width: calc(var(--length, 0%) + 0.75rem);
+    height: 0.75rem;
+    border: 2.5px solid var(--color-ceil);
+    border-radius: 1rem;
+    background-color: var(--color-stage);
+    translate: -0.375rem -50%;
+    transition:
+      background-color 200ms,
+      scale 200ms var(--ease-settle);
+  }
+
+  /* Easier to hit than it looks. */
+  .trace-mark::after {
     content: "";
     position: absolute;
-    top: calc(0.4em + 0.8125rem);
-    bottom: -0.4em;
-    left: calc(0.40625rem - 1px);
-    border-left: 2px solid var(--color-ink);
+    inset: -0.625rem -0.25rem;
   }
 
-  /* Hollow: these steps haven't happened. */
-  .trail-ahead li::before {
-    border-color: var(--color-control);
-    background-color: transparent;
+  .trace-mark[data-hot] {
+    background-color: var(--color-paper);
   }
 
-  .trail-ahead li:not(:last-child)::after {
-    border-left: 2px dotted var(--color-control);
+  .trace-pointer,
+  .trace-head {
+    width: 0.9375rem;
+    height: 0.9375rem;
+    border-radius: 50%;
+    translate: -50% -50%;
+    pointer-events: none;
   }
 
-  .trail-running li:last-child::before {
-    background-color: var(--color-working);
-    animation: working 1.6s ease-out infinite;
+  .trace-pointer {
+    border: 2.5px solid var(--color-ceil);
+    background-color: var(--color-paper);
+  }
+
+  .trace-beat::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background-color: inherit;
+    animation: ripple 1.4s ease-out infinite;
+  }
+
+  .trace-foot {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    left: 0;
+    height: 1.5rem;
+  }
+
+  .trace-tick {
+    position: absolute;
+    bottom: 0;
+    color: var(--color-haze);
+    font-size: 0.8125rem;
+    line-height: 1;
+    white-space: nowrap;
+  }
+
+  .trace-label {
+    z-index: 1;
+    display: -webkit-box;
+    overflow: hidden;
+    width: max-content;
+    max-width: min(28rem, 100%);
+    border-radius: 0.625rem;
+    background-color: var(--color-paper);
+    padding: 0.375rem 0.75rem;
+    color: var(--color-ink);
+    font-size: 0.875rem;
+    overflow-wrap: anywhere;
+    translate: var(--shift) calc(-100% - 0.875rem);
+    pointer-events: none;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+  }
+
+  /* When, where and what: in one row, or with the text below on a phone. */
+  .steps li {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0 0.625rem;
+    margin-inline: -0.75rem;
+    border-radius: 0.5625rem;
+    padding: 0.4375rem 0.75rem;
+    font-size: 0.9375rem;
+    transition: background-color 150ms;
+  }
+
+  @media (width >= 40rem) {
+    .steps li {
+      grid-template-columns: 5.25rem 4.5rem minmax(0, 1fr);
+    }
+
+    .steps li:not(:has(.step-source)) {
+      grid-template-columns: 5.25rem minmax(0, 1fr);
+    }
+  }
+
+  .steps li[data-hot] {
+    background-color: var(--color-tint);
+  }
+
+  .step-text {
+    grid-column: 1 / -1;
+    order: 3;
+    overflow-wrap: anywhere;
+  }
+
+  @media (width >= 40rem) {
+    .step-text {
+      grid-column: auto;
+    }
+  }
+
+  .step-source,
+  .step-time {
+    color: var(--color-ink-soft);
+  }
+
+  .step-source {
+    order: 2;
+  }
+
+  .step-time {
+    order: 1;
+  }
+
+  /* While a case runs, the latest step is on top, and large. */
+  .steps-running {
+    display: flex;
+    flex-direction: column-reverse;
+  }
+
+  .steps-running li:last-child {
+    grid-template-columns: auto minmax(0, 1fr);
+    margin-bottom: 1rem;
+    animation: settle 350ms var(--ease-settle);
+  }
+
+  .steps-running li:last-child .step-text {
+    display: -webkit-box;
+    grid-column: 1 / -1;
+    order: 0;
+    overflow: hidden;
+    font-size: var(--text-now);
+    font-stretch: 106%;
+    font-weight: 600;
+    letter-spacing: var(--text-now--letter-spacing);
+    line-height: var(--text-now--line-height);
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+  }
+
+  /* A long one, such as a query, would fill the page. Pointing at it shows the rest. */
+  .steps-running li[data-hot]:last-child .step-text {
+    -webkit-line-clamp: none;
+  }
+
+  .beat {
+    animation: beat 1.4s ease-in-out infinite;
+  }
+
+  /* The report appears once, one part after the other. */
+  .reveal > * {
+    animation: settle 600ms var(--ease-settle) both;
+  }
+
+  .reveal > :nth-child(2) {
+    animation-delay: 90ms;
+  }
+
+  .reveal > :nth-child(3) {
+    animation-delay: 180ms;
+  }
+
+  .reveal > :nth-child(n + 4) {
+    animation-delay: 270ms;
   }
 }
 
-@keyframes working {
+@keyframes settle {
   from {
-    box-shadow: 0 0 0 0 rgb(255 196 46 / 0.7);
+    opacity: 0;
+    transform: translateY(0.75rem);
+  }
+}
+
+@keyframes beat {
+  50% {
+    transform: scale(0.5);
+  }
+}
+
+@keyframes ripple {
+  from {
+    opacity: 0.5;
   }
   to {
-    box-shadow: 0 0 0 0.625rem rgb(255 196 46 / 0);
+    opacity: 0;
+    transform: scale(2.6);
+  }
+}
+
+/*
+ * From one page to the next. The message shrinks into its card, the trace moves
+ * up and the sheet rises. Browsers without view transitions just switch.
+ */
+::view-transition {
+  pointer-events: none;
+}
+
+::view-transition-group(.morph) {
+  animation-duration: 700ms;
+  animation-timing-function: var(--ease-settle);
+}
+
+/* The sheet is new, so it would be painted over the message that lands on it. */
+::view-transition-group(.message) {
+  z-index: 1;
+}
+
+/* Cut to fit instead of squeezed: the two have very different shapes. */
+::view-transition-old(.message),
+::view-transition-new(.message) {
+  height: 100%;
+  object-fit: cover;
+  object-position: top left;
+}
+
+::view-transition-new(.sheet) {
+  animation: rise 700ms var(--ease-settle) both;
+}
+
+::view-transition-old(.sheet) {
+  animation: rise 350ms ease-in reverse both;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(6rem);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .trail-running li:last-child::before {
-    animation: none;
+  *,
+  ::before,
+  ::after,
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+    transition: none !important;
   }
 }

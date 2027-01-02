@@ -110,7 +110,7 @@ export function createAgentInvestigator({
         (err: Error) => ({ text: err.message, step: `Failed: ${err.message}`, isError: true }),
       );
       // A case that can't record its steps must fail, not carry on unseen.
-      await run.step(result.step).catch((err: unknown) => controller.abort(err));
+      await run.step(result.step, tool.source).catch((err: unknown) => controller.abort(err));
       return {
         content: [{ type: "text" as const, text: result.text }],
         isError: result.isError,
@@ -160,7 +160,7 @@ export function createAgentInvestigator({
           if (timeUp) throw timeUp;
           if (signInFailed) throw new Error(SIGN_IN_HELP);
           const report = readReport(message, limits);
-          await run.step("Wrote the report");
+          await run.step("Wrote the report", "case");
           return report;
         }
       }

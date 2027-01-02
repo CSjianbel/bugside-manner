@@ -33,7 +33,7 @@ export const LOG_FIELDS = {
 
 /** An investigator that records one step and reports. */
 export const quickInvestigator: Investigator = async (_ticket, { step }) => {
-  await step("Read the message");
+  await step("Read the message", "case");
   return report;
 };
 
