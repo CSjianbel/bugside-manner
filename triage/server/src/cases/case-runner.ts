@@ -13,6 +13,8 @@ export type CaseRunnerDeps = {
   store: CaseStore;
 };
 
+export type CaseRunner = ReturnType<typeof createCaseRunner>;
+
 type Listener = (view: CaseView) => void;
 type Live = { view: CaseView; listeners: Set<Listener> };
 
