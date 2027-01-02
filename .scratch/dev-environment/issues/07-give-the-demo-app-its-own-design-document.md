@@ -2,7 +2,7 @@
 
 **What to build:** Triage tickets no longer load the demo app's design, and the other way round.
 
-**Blocked by:** 01 (Give every test run its own database), 04 (Run the app from any worktree), which edit the same sections. Don't run it at the same time as support triage ticket 16
+**Blocked by:** 01 (Give every test run its own database), 04 (Run the app from any worktree), which edit the same sections. Don't run it at the same time as `support-triage` ticket 16
 
 **Status:** ready-for-agent
 

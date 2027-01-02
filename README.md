@@ -1,8 +1,10 @@
-# bug-triage-swarm
+# Bugside Manner
 
-A first line of support for any app. Paste a client's message, however vague, and an AI agent investigates the app without being able to change it. It reports the cause, the evidence, what to do next and, if data needs fixing, SQL for an engineer to review and run.
+A first line of support for any app. The name is a pun on "bedside manner": your app is the patient, and the tool examines it calmly and explains what it found in plain words.
 
-The triage tool is **being built**. So far the agent investigates by reading the app's source code, database and logs, and by checking its health; a fuller, checked report comes next. Its first target, a team task manager, is up and running. See [`docs/plan.md`](docs/plan.md) for the design.
+Paste a client's message, however vague, and an AI agent investigates the app without being able to change it. It reports the cause, the evidence, what to do next and, if data needs fixing, SQL for an engineer to review and run.
+
+It is **being built**. So far the agent investigates by reading the app's source code, database and logs, and by checking its health; a fuller, checked report comes next. Its first target, a team task manager, is up and running. See [`docs/plan.md`](docs/plan.md) for the design.
 
 ## Demo app
 
@@ -28,7 +30,7 @@ npm run dev          # builds and starts the stack, then follows the logs
 - Web: http://localhost:3000
 - Gateway readiness: http://localhost:4000/ready
 
-## Run the triage page
+## Run Bugside Manner
 
 You need a Claude sign-in. If you use Claude Code with a paid plan, you already have one. Otherwise create an API key in the [Claude Console](https://platform.claude.com/) and set it first with `export ANTHROPIC_API_KEY=your-api-key`.
 
@@ -76,4 +78,4 @@ GitHub runs the typecheck, lint, formatting and `npm test` on every pull request
 
 - [x] Phase 1: skeleton, Docker Compose, health checks, request-ID logging, DB isolation
 - [x] Phase 2: demo app features (users, teams, tasks, notifications, UI), built by a swarm of Claude Code agents (see [`docs/build-swarm.md`](docs/build-swarm.md))
-- [ ] Support triage tool: see [`docs/plan.md`](docs/plan.md) section 8 and the tickets in `.scratch/support-triage/issues/`
+- [ ] Bugside Manner, the triage tool: see [`docs/plan.md`](docs/plan.md) section 8 and the tickets in `.scratch/support-triage/issues/`

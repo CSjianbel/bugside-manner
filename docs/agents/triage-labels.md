@@ -12,7 +12,7 @@ The skills speak in terms of five canonical triage roles. This file maps those r
 
 This repo adds one status of its own: `done`, for a finished ticket.
 
-These labels are for our own work tickets. They have nothing to do with the support tickets the triage tool investigates.
+These labels are for our own work tickets. They have nothing to do with the support tickets Bugside Manner investigates.
 
 When a skill mentions a role (e.g. "apply the AFK-ready triage label"), use the corresponding label string from this table.
 
