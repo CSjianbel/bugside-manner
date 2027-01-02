@@ -33,7 +33,7 @@ apps/task-manager/
   docker-compose.triage.yml publishes MySQL on loopback for the triage tool
   triage.config.yaml        describes this app to the triage tool
 triage/
-  server/                   Express: cases, live updates, the agent, its code and database tools; (planned) log tools, report checks
+  server/                   Express: cases, live updates, the agent, its code, database, log and health tools; (planned) report checks
   web/                      Next.js: ticket form, case page; (planned) inbox
 build-swarm/                scripts and briefs of the swarm that built the demo app
 docs/
@@ -297,6 +297,8 @@ triage/server :4500 ── one agent ── read-only tools ──► app source
 - **Result size:** no tool result or error is longer than 30,000 characters, and it says when it was cut. `defineTool` applies the limit, so a new tool made with it needs no extra code. Tools still cut in their own way first, to say how to see the rest. The SDK would swap a larger one for a preview and a file the agent can't open.
 - **Database:** a `SELECT`-only login that can't read password hashes. Tests prove what it can't do with a plain MySQL client, so none of our own checks are involved. On top of that, a query stops after 10 seconds (it is ended on the server too), 100 rows, 25,000 characters or 20 MB received, and the agent is told what was cut. Each query has its own connection, so nothing it sets or locks is left for the next.
 - **The one thing a `SELECT`-only login can still change is its own password**, because MySQL allows that to every login. The tool's sessions are read-only, which blocks it. It can also lock rows for a moment with `SELECT ... FOR SHARE`. The tool refuses that wording, and the time limit ends whatever gets past it.
+- **Logs:** what the agent searches for is never part of a command. The server runs one fixed `docker compose logs` command, or opens one file, and filters the lines itself. Only the period is passed on, and the server writes that itself. A search stops after 20 seconds and shows at most 100 lines or 25,000 characters, the latest ones, and says what was cut.
+- **Health:** the agent can ask only the addresses in the config, with `GET`. Redirects aren't followed, and each address gets 5 seconds.
 - **Untrusted text:** tickets, log lines and database values are data, never instructions.
 - **Spend:** caps of 60 turns, $2 and 10 minutes per run. What a run used is saved, also when it hits a cap.
 
@@ -311,7 +313,8 @@ Practice tickets, their setup and their expected answers live outside this repos
 ### Known limits
 
 - Local use only. The triage page has no login, so it must not be put on a network as is.
-- Docker logs disappear when containers are removed, so old incidents can't be investigated.
+- Docker logs disappear when containers are removed or rebuilt, so old incidents can't be investigated. The agent is told when there are no logs from the time it asks about.
+- Plain-text log lines, such as the web app's, have no level, user or request ID. They can only be found by text, service or time.
 - The agent can't see deploy or commit history yet. "What changed recently" is often the best clue in support, so this is the first thing to add next.
 
 ## 9. Build order
@@ -345,6 +348,9 @@ The triage tool is built from the tickets in `.scratch/support-triage/issues/`, 
 - **One read-only login across all schemas, for triage only.** Services still can't read each other's data. Support work needs the whole picture, so the tool gets a separate login that can't write.
 - **The triage login is granted table by table.** MySQL can't take one column out of a schema-wide grant, so hiding the password hash means naming what is allowed. The cost is running the script again after a migration adds a table, or a column to a table with a hidden one. The gain is that a new table can't be read until someone grants it. The script stops if a column it must hide is missing, because it may have been renamed.
 - **The query time limit is ours, not MySQL's.** `MAX_EXECUTION_TIME` can be raised by a hint inside the query. So the server keeps the time and ends the query with `KILL` from a second connection; closing the first one would leave it running.
+- **"Nothing found" and "couldn't look" are different answers.** Docker reports no error when the containers are gone, so an empty result could pass for proof that nothing happened. A search therefore says how many lines it went through and which period they cover for each service, says when there are none at all, and fails when the logs can't be read.
+- **Only health checks that passed are hidden.** They are most of the log and say nothing. A failed one is often the best evidence of an outage, so it stays visible, and the agent is told how many were hidden.
+- **Logs are searched as they are read, without an index or a log stack.** That fits a local app and needs nothing to be installed. The cost is reading the whole period for each search; a large system would need a source that can search by itself.
 
 ## 11. Decisions made
 

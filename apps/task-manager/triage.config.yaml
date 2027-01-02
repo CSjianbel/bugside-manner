@@ -44,3 +44,15 @@ database:
   # `npm run triage:db` creates the read-only login, and `npm run dev:triage` sets the variable.
   urlVariable: TRIAGE_DATABASE_URL
   schemas: [users_db, tasks_db, notify_db]
+
+logs:
+  source: docker compose # or `file`, for a log file with one JSON object per line
+  path: docker-compose.yml
+  # `fields` names where each line keeps its time, level, service, requestId, user and path. This
+  # app uses the default names.
+  healthPaths: [/health, /ready] # checks that passed are hidden from the agent
+
+# Asked with GET when the agent wants to know whether the app works right now.
+healthUrls:
+  - http://127.0.0.1:4000/ready # also checks the services behind it
+  - http://127.0.0.1:3000/login?healthcheck # the address the container checks too

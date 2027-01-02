@@ -4,6 +4,7 @@ import { createAgentInvestigator } from "./agent-investigator.js";
 import { loadAppConfig, type AppConfig } from "./app-config.js";
 import { createApp } from "./app.js";
 import { openDatabase, type Database } from "./database.js";
+import { openLogs } from "./logs.js";
 
 // Fixed, not configurable: there is no login, so this must never be on a network.
 const HOST = "127.0.0.1";
@@ -15,7 +16,12 @@ const { target, database } = await loadTarget();
 
 const app = createApp({
   log,
-  investigator: createAgentInvestigator({ app: target, database, log }),
+  investigator: createAgentInvestigator({
+    app: target,
+    database,
+    logs: target.logs && openLogs(target.logs),
+    log,
+  }),
   runsDir: fileURLToPath(new URL("../../runs", import.meta.url)),
   webOrigins: ["http://localhost:3500", "http://127.0.0.1:3500"],
 });

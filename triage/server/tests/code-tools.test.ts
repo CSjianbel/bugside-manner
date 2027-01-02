@@ -35,6 +35,7 @@ async function bookshop(files: Record<string, string> = {}, description = "Sells
       { name: "shop", folder: "shop", description: "Takes orders.", calls: ["bank"] },
       { name: "bank", folder: "bank", description: "Takes money.", calls: [] },
     ],
+    healthUrls: [],
     docs: ["readme.md"],
     files: await openSourceFiles(root, ["generated"]),
   });

@@ -52,6 +52,9 @@ export function defineTool<Shape extends z.ZodRawShape>(tool: {
   };
 }
 
+/** "1 row", "2 rows". */
+export const count = (n: number, what: string) => `${n} ${what}${n === 1 ? "" : "s"}`;
+
 /** Cuts a text that is too long, at a line break if it can, and says so. */
 function limit(text: string): string {
   if (text.length <= MAX_RESULT_LENGTH) return text;

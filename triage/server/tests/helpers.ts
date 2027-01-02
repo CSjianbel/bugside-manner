@@ -20,6 +20,17 @@ export const report: Report = {
   nextSteps: ["Raise the limit"],
 };
 
+/** Where the made-up apps' log lines keep what is searched for. */
+export const LOG_FIELDS = {
+  time: "time",
+  level: "level",
+  service: "service",
+  requestId: "requestId",
+  user: "userId",
+  path: "path",
+  status: "status",
+};
+
 /** An investigator that records one step and reports. */
 export const quickInvestigator: Investigator = async (_ticket, { step }) => {
   await step("Read the message");
