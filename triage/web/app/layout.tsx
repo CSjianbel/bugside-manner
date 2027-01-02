@@ -1,15 +1,10 @@
 import type { Metadata } from "next";
-import { Atkinson_Hyperlegible_Next, Literata } from "next/font/google";
+import { IBM_Plex_Mono, Mona_Sans } from "next/font/google";
 import type { ReactNode } from "react";
 import "./globals.css";
 
-const atkinson = Atkinson_Hyperlegible_Next({
-  subsets: ["latin"],
-  variable: "--font-atkinson",
-  // Next has no metrics for this font, so it can't size a fallback to match.
-  adjustFontFallback: false,
-});
-const literata = Literata({ subsets: ["latin"], variable: "--font-literata" });
+const mona = Mona_Sans({ subsets: ["latin"], axes: ["wdth"], variable: "--font-mona" });
+const plexMono = IBM_Plex_Mono({ subsets: ["latin"], weight: "400", variable: "--font-plex-mono" });
 
 export const metadata: Metadata = {
   title: { default: "Bugside Manner", template: "%s | Bugside Manner" },
@@ -18,8 +13,10 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={`${atkinson.variable} ${literata.variable}`}>
-      <body>{children}</body>
+    <html lang="en" className={`${mona.variable} ${plexMono.variable}`}>
+      <body>
+        <main className="flex min-h-dvh flex-col">{children}</main>
+      </body>
     </html>
   );
 }

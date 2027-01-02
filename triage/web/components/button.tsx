@@ -1,18 +1,16 @@
 import { clsx } from "clsx";
 import type { ButtonHTMLAttributes } from "react";
 
-interface ButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "className"> {
+interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   /** Ignores presses but keeps keyboard focus, which `disabled` would drop. */
   pending?: boolean;
-  /** Fills the foot of a tag. */
-  strip?: boolean;
 }
 
 export function Button({
   pending = false,
-  strip = false,
   type = "button",
   onClick,
+  className,
   ...props
 }: ButtonProps) {
   return (
@@ -25,9 +23,11 @@ export function Button({
         else onClick?.(event);
       }}
       className={clsx(
-        "text-paper",
-        strip ? "strip" : "h-11 shrink-0 rounded-md px-5 font-semibold transition-colors",
-        pending ? "cursor-progress bg-ink-soft" : "cursor-pointer bg-ink hover:bg-ink-soft",
+        "h-11.5 shrink-0 rounded-xl px-5.5 font-semibold text-paper transition",
+        pending
+          ? "cursor-progress bg-ink-soft"
+          : "cursor-pointer bg-action hover:bg-action-deep active:scale-97",
+        className,
       )}
       {...props}
     />

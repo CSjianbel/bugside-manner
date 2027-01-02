@@ -75,6 +75,16 @@ describe("watching a case", () => {
     expect(server.streams).toHaveLength(0);
   });
 
+  it("copies where the evidence is, and says so", async () => {
+    open({ [LOAD]: () => json(200, caseView({ status: "done", report })) });
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole("button", { name: "Copy src/list.ts:12" }));
+
+    expect(await navigator.clipboard.readText()).toBe("src/list.ts:12");
+    expect(screen.getByText("Copied")).toBeInTheDocument();
+  });
+
   it("says when the connection drops, and stops saying it once it is back", async () => {
     const server = open({ [LOAD]: () => json(200, caseView()) });
     await screen.findByRole("status");

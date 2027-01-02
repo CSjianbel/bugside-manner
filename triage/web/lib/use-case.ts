@@ -6,15 +6,34 @@ import { ApiError, describeError, followCase, loadCase, retryCase } from "./api"
 
 type Problem = { message: string; canTryAgain: boolean };
 
+let handedOver: CaseView | undefined;
+
+/**
+ * Gives the page of a new case what the form already has, so it can show the
+ * case at once. That is also what lets the form turn into the case: a page that
+ * is still loading has nothing to turn into.
+ */
+export function handOver(view: CaseView) {
+  handedOver = view;
+}
+
 /** Loads a case and follows it live for as long as it is running. */
 export function useCase(id: string) {
-  const [view, setView] = useState<CaseView>();
+  const [opened] = useState(() => (handedOver?.id === id ? handedOver : undefined));
+  const [view, setView] = useState(opened);
   const [problem, setProblem] = useState<Problem>();
   const [attempt, setAttempt] = useState(0);
   const [connected, setConnected] = useState(true);
   const [retry, setRetry] = useState<{ pending: boolean; error?: string }>({ pending: false });
 
+  // Only for the page it was meant for: later the case will have moved on.
   useEffect(() => {
+    handedOver = undefined;
+  }, []);
+
+  useEffect(() => {
+    // Already here. Loading it again could bring back an older state than the live one.
+    if (opened && attempt === 0) return;
     let stale = false;
     loadCase(id).then(
       (loaded) => {
@@ -29,7 +48,7 @@ export function useCase(id: string) {
     return () => {
       stale = true;
     };
-  }, [id, attempt]);
+  }, [id, attempt, opened]);
 
   const running = view?.status === "running";
   useEffect(() => {
