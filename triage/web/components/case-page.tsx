@@ -3,6 +3,7 @@
 import type { CaseView } from "@triage/server/contracts";
 import { clsx } from "clsx";
 import { useState, ViewTransition } from "react";
+import { reportFacts } from "@/lib/report-words";
 import { duration, secondsBetween, useNow } from "@/lib/time";
 import { canTrace, type StepRange } from "@/lib/trace-layout";
 import { useCase } from "@/lib/use-case";
@@ -164,8 +165,9 @@ const STARTED_FORMAT = new Intl.DateTimeFormat("en-GB", {
   minute: "2-digit",
 });
 
-function Facts({ view: { startedAt, steps, usage } }: { view: CaseView }) {
+function Facts({ view: { startedAt, steps, usage, report } }: { view: CaseView }) {
   const facts: [name: string, value: string | number][] = [
+    ...(report ? reportFacts(report) : []),
     ["Started", STARTED_FORMAT.format(new Date(startedAt))],
     ["Steps", steps.length],
   ];

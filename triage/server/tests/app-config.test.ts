@@ -86,6 +86,13 @@ describe("loading an app's config", () => {
     ]);
   });
 
+  it("reads the areas of the app, which are optional", async () => {
+    const yaml = `${VALID}areas: [Orders, Sign-in]`;
+
+    expect((await loadAppConfig(configFile(yaml))).areas).toEqual(["Orders", "Sign-in"]);
+    expect((await loadAppConfig(configFile(VALID))).areas).toEqual([]);
+  });
+
   it("needs neither logs nor health", async () => {
     const app = await loadAppConfig(configFile(VALID));
 
@@ -103,6 +110,8 @@ describe("loading an app's config", () => {
     ["a health address that isn't one", `${VALID}healthUrls: [localhost]`, "healthUrls[0]:"],
     ["a health address with a password", `${VALID}healthUrls: ["http://a:b@x"]`, "healthUrls[0]:"],
     ["a health address that is a file", `${VALID}healthUrls: ["file:///etc"]`, "healthUrls[0]:"],
+    ["an area that is listed twice", `${VALID}areas: [Orders, orders]`, "areas[1]:"],
+    ["an area with the name we use for none of them", `${VALID}areas: [Other]`, "areas[0]:"],
     ["a missing field", VALID.replace("name: Bookshop\n", ""), "name:"],
     ["an empty field", VALID.replace("Sells books online.", '""'), "description:"],
     [

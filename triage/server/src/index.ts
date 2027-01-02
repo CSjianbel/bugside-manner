@@ -22,6 +22,7 @@ const app = createApp({
     logs: target.logs && openLogs(target.logs),
     log,
   }),
+  target,
   runsDir: fileURLToPath(new URL("../../runs", import.meta.url)),
   webOrigins: ["http://localhost:3500", "http://127.0.0.1:3500"],
 });

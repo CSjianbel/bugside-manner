@@ -4,7 +4,16 @@ import { join } from "node:path";
 import request from "supertest";
 import { describe, expect, it } from "vitest";
 import type { Ticket } from "../src/contracts.js";
-import { finishedCase, gate, getCase, openCase, report, tempRunsDir, testApp } from "./helpers.js";
+import {
+  findings,
+  finishedCase,
+  gate,
+  getCase,
+  openCase,
+  report,
+  tempRunsDir,
+  testApp,
+} from "./helpers.js";
 
 describe("opening a case", () => {
   it("starts a run and returns the case straight away", async () => {
@@ -30,7 +39,7 @@ describe("opening a case", () => {
         seen.push(ticket);
         await step("Read the message", "case");
         await step("Looked for the task", "database");
-        return report;
+        return findings;
       },
     });
 
@@ -55,7 +64,7 @@ describe("opening a case", () => {
         await step("Read the message", "case");
         reached.open();
         await opened;
-        return report;
+        return findings;
       },
     });
 
@@ -80,7 +89,7 @@ describe("opening a case", () => {
 
   it("still opens a case saved before steps had a source", async () => {
     const runsDir = tempRunsDir();
-    const app = testApp({ runsDir, investigator: async () => report });
+    const app = testApp({ runsDir, investigator: async () => findings });
     const { id } = await openCase(app);
     await finishedCase(app, id);
     const old = { at: "2026-12-23T09:30:04.000Z", text: "Read the message" };

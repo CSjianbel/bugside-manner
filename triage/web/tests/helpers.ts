@@ -1,5 +1,5 @@
 /** A fake triage server: stubs `fetch` and `EventSource`. All data is made up. */
-import type { CaseView } from "@triage/server/contracts";
+import type { CaseView, Report } from "@triage/server/contracts";
 import { act, waitFor } from "@testing-library/react";
 import { vi } from "vitest";
 
@@ -20,11 +20,27 @@ export function caseView(changes: Partial<CaseView> = {}): CaseView {
 
 export const step = (text: string) => ({ at: STARTED, text });
 
-export const report = {
+export const report: Report = {
   summary: "Ada can't see a task she created.",
+  severity: "medium",
+  impact: "Ada can't open the task. Others with long lists have the same problem.",
+  category: "code_bug",
+  area: "Lists",
   cause: "The list stops at 50 tasks.",
-  evidence: [{ file: "src/list.ts", line: 12, finding: "Only 50 rows are read." }],
+  confidence: "confirmed",
+  evidence: [
+    {
+      kind: "code",
+      file: "src/list.ts",
+      line: 12,
+      finding: "Only 50 rows are read.",
+      found: true,
+    },
+  ],
+  ruledOut: [{ explanation: "The task was deleted", reason: "Its row is still there." }],
   nextSteps: ["Raise the limit", "Tell Ada the task is safe"],
+  codeFix: { description: "Read every row.", snippet: "rows.slice(0, total)" },
+  draftReply: "Hi Ada,\nyour task is safe. We don't know yet when the list will show it.",
 };
 
 export function json(status: number, body: unknown): Response {

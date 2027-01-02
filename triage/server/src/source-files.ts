@@ -12,6 +12,9 @@ export type SourceFiles = Awaited<ReturnType<typeof openSourceFiles>>;
 export const isInFolder = (file: string, folder: string) =>
   folder === "." || file.startsWith(`${folder}/`);
 
+/** The lines of a file as they are numbered, without an empty one after the last line break. */
+export const linesOf = (text: string) => text.replace(/\n$/, "").split("\n");
+
 /**
  * The files of an app that may be read, and the only way `triage/` reads them.
  *

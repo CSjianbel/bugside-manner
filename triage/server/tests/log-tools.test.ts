@@ -53,6 +53,20 @@ describe("search_logs", () => {
     expect(step).toBe('Searched the logs for request "req-1": 3 lines');
   });
 
+  it("passes on the request IDs of the lines it shows, also when a line is cut before its ID", async () => {
+    const logs = logFile([
+      line(1, "shop", { requestId: "req-1", status: 500 }),
+      line(2, "shop", { msg: "x".repeat(2_000), requestId: "req-2" }),
+      line(3, "shop", { msg: "after req-3" }),
+      line(4, "shop", { requestId: "req-4", path: "/health", status: 200 }),
+    ]);
+
+    const { text, sighting } = await search(logs);
+
+    expect(text).not.toContain("req-2");
+    expect(sighting).toEqual({ requestIds: ["req-1", "req-2"] });
+  });
+
   const day = [
     line(0, "shop", { requestId: "a", userId: "ada", path: "/orders", status: 200 }),
     line(60, "stock", { requestId: "b", userId: "ben", level: "warn", msg: "Nearly empty" }),
@@ -324,7 +338,7 @@ it.each([
     healthPaths: [],
   });
 
-  expect(found((await search(logs, { requestId: "req-9" })).text)).toEqual([
-    '2026-03-01T10:00:01.000Z shop {"level":30,"req":{"id":"req-9"}}',
-  ]);
+  const { text: shown, sighting } = await search(logs, { requestId: "req-9" });
+  expect(found(shown)).toEqual(['2026-03-01T10:00:01.000Z shop {"level":30,"req":{"id":"req-9"}}']);
+  expect(sighting).toEqual({ requestIds: ["req-9"] });
 });

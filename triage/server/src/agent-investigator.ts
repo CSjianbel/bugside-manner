@@ -12,7 +12,7 @@ import { z } from "zod";
 import type { AgentTool } from "./agent-tool.js";
 import type { AppConfig } from "./app-config.js";
 import { createCodeTools } from "./code-tools.js";
-import { Report } from "./contracts.js";
+import type { Findings } from "./contracts.js";
 import { createDatabaseTools } from "./database-tools.js";
 import type { Database } from "./database.js";
 import { createHealthTool } from "./health-tool.js";
@@ -20,6 +20,7 @@ import { describeTicket, INSTRUCTIONS } from "./instructions.js";
 import type { Investigator } from "./investigator.js";
 import { createLogTools } from "./log-tools.js";
 import type { Logs } from "./logs.js";
+import { findingsSchema } from "./report-check.js";
 
 /** What one run may use. Each limit stops the run by itself. */
 export type Limits = { turns: number; usd: number; minutes: number };
@@ -68,13 +69,14 @@ export function createAgentInvestigator({
     ...(logs ? createLogTools(logs) : []),
     ...(app.healthUrls.length > 0 ? [createHealthTool(app.healthUrls)] : []),
   ];
+  const schema = findingsSchema(app.areas);
   const toolNames = tools.map((tool) => `mcp__${SERVER}__${tool.name}`);
 
   const fixedOptions = {
     model: "claude-opus-5-6",
     effort: "medium",
     systemPrompt: INSTRUCTIONS,
-    outputFormat: { type: "json_schema", schema: z.toJSONSchema(Report, { target: "draft-7" }) },
+    outputFormat: { type: "json_schema", schema: z.toJSONSchema(schema, { target: "draft-7" }) },
     cwd: app.files.root,
 
     // No built-in tools, only ours, and nothing that would need to be asked for.
@@ -107,8 +109,14 @@ export function createAgentInvestigator({
     async function useTool(tool: AgentTool, input: unknown) {
       const result = await tool.run(input).then(
         (done) => ({ ...done, isError: false }),
-        (err: Error) => ({ text: err.message, step: `Failed: ${err.message}`, isError: true }),
+        (err: Error) => ({
+          text: err.message,
+          step: `Failed: ${err.message}`,
+          sighting: undefined,
+          isError: true,
+        }),
       );
+      if (result.sighting) run.saw(result.sighting);
       // A case that can't record its steps must fail, not carry on unseen.
       await run.step(result.step, tool.source).catch((err: unknown) => controller.abort(err));
       return {
@@ -159,9 +167,9 @@ export function createAgentInvestigator({
           });
           if (timeUp) throw timeUp;
           if (signInFailed) throw new Error(SIGN_IN_HELP);
-          const report = readReport(message, limits);
+          const findings = readFindings(message, schema, limits);
           await run.step("Wrote the report", "case");
-          return report;
+          return findings;
         }
       }
       throw new Error(NO_REPORT);
@@ -204,12 +212,16 @@ function countTokens({ usage }: SDKResultMessage) {
   };
 }
 
-function readReport(result: SDKResultMessage, limits: Limits): Report {
+function readFindings(
+  result: SDKResultMessage,
+  schema: z.ZodType<Findings>,
+  limits: Limits,
+): Findings {
   switch (result.subtype) {
     case "success": {
       if (result.is_error) throw new Error(`Claude returned an error: ${result.result}`);
-      const report = Report.safeParse(result.structured_output);
-      if (report.success) return report.data;
+      const findings = schema.safeParse(result.structured_output);
+      if (findings.success) return findings.data;
       throw new Error(NO_REPORT);
     }
     case "error_max_turns":

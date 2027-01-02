@@ -35,7 +35,7 @@ apps/task-manager/
   docker-compose.triage.yml publishes MySQL on loopback for the triage tool
   triage.config.yaml        describes this app to the triage tool
 triage/
-  server/                   Express: cases, live updates, the agent, its code, database, log and health tools; (planned) report checks
+  server/                   Express: cases, live updates, the agent, its code, database, log and health tools, report checks
   web/                      Next.js: ticket form, case page; (planned) inbox, dashboard
 build-swarm/                scripts and briefs of the swarm that built the demo app
 docs/
@@ -282,7 +282,7 @@ triage/server :4500 ── one agent ── read-only tools ──► app source
 | Category                         | `code_bug`, `data_issue`, `restore`, `client_environment`, `infrastructure`, `expected_behavior`, `needs_info`          |
 | Area                             | The part of the app the client was using, from the list in the app's config, or "other". Left out if the app lists none |
 | Cause and confidence             | `confirmed`, `likely` or `unknown`                                                                                      |
-| Evidence                         | Each item points to a file and line, a request ID or a query                                                            |
+| Evidence                         | Each item points to a file and line, a request ID or a query, and is marked as found or not                             |
 | Ruled out                        | What else was considered, and why not                                                                                   |
 | Next steps                       | For the engineer                                                                                                        |
 | Data fix (optional)              | Preview `SELECT`, expected row count, fix, rollback, verify query, warnings                                             |
@@ -292,6 +292,8 @@ triage/server :4500 ── one agent ── read-only tools ──► app source
 - **Category is the root cause; fixes are separate.** Data damaged by a bug is a `code_bug` that also has a data fix. `data_issue` means no code path explains it.
 - **Area is where, category is why.** Services are how the code is split, not how clients see the app, so each app lists its own areas.
 - **Client-side causes are usually "likely".** The report must give a check that would confirm it. "Clear your cache" without evidence is a wrong answer.
+- **The server checks the evidence.** It looks up each cited file and line, and keeps what the tools returned during the run. A request ID must be the request ID of a log line the agent was shown, or a whole text value in a database row. A query must have run without an error. An ID that is only in the ticket, or in a query the agent wrote, doesn't count.
+- **"Confirmed" needs evidence that was found.** Without any, the server lowers it to "likely" and the page says so.
 
 ### Limits, enforced outside the prompt
 
@@ -308,7 +310,7 @@ triage/server :4500 ── one agent ── read-only tools ──► app source
 
 ### App config
 
-`triage.config.yaml` lives in the target app's folder. It holds the name and description, source folder and exclusions, services and how they connect, log source, database schemas (the connection comes from a named environment variable), the areas of the app as its clients see them (planned), request-ID field, health URL and docs worth reading. `triage/` never names a specific app in its code.
+`triage.config.yaml` lives in the target app's folder. It holds the name and description, source folder and exclusions, services and how they connect, log source, database schemas (the connection comes from a named environment variable), the areas of the app as its clients see them (optional), request-ID field, health URL and docs worth reading. `triage/` never names a specific app in its code.
 
 ### Measuring it
 
@@ -364,6 +366,11 @@ The triage tool is built from the tickets in `.scratch/support-triage/issues/`, 
 - **"Nothing found" and "couldn't look" are different answers.** Docker reports no error when the containers are gone, so an empty result could pass for proof that nothing happened. A search therefore says how many lines it went through and which period they cover for each service, says when there are none at all, and fails when the logs can't be read.
 - **Only health checks that passed are hidden.** They are most of the log and say nothing. A failed one is often the best evidence of an outage, so it stays visible, and the agent is told how many were hidden.
 - **Logs are searched as they are read, without an index or a log stack.** That fits a local app and needs nothing to be installed. The cost is reading the whole period for each search; a large system would need a source that can search by itself.
+
+- **Evidence is "found", not "verified".** The server can show that a line, request or query exists, not that it proves the cause. The page says only what was checked, so the engineer still reads it.
+- **Requests and queries are checked against what the run saw, not by looking again.** Docker logs can be gone a minute later, and the data can change. It also catches an ID the agent made up or copied from the ticket.
+- **A report that claims too much is corrected, not thrown away.** When "confirmed" has no evidence that was found, the rest can still help, so the server lowers the confidence and says why. Failing the run would cost the time and money again.
+- **What the agent hands in and what is saved are two types.** The agent must fill in every part. A saved report may miss some, so cases from before a part existed still open.
 
 ## 11. Decisions made
 

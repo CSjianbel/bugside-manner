@@ -3,6 +3,7 @@ import { clsx } from "clsx";
 import { duration, secondsBetween } from "@/lib/time";
 import { LANE_NAMES, stepCount, type StepRange } from "@/lib/trace-layout";
 import { usePointable } from "@/lib/use-pointable";
+import { Expandable } from "./expandable";
 
 interface StepsProps {
   view: CaseView;
@@ -44,19 +45,9 @@ export function Steps({ view, hot, onPoint }: StepsProps) {
   }
   if (steps.length === 0) return null;
   return (
-    <details open={status === "failed"} className="group border-t border-line">
-      <summary className="flex cursor-pointer list-none items-center gap-2.5 py-5 font-semibold [&::-webkit-details-marker]:hidden">
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 12 12"
-          className="w-3 transition-transform group-open:rotate-90"
-        >
-          <path d="M4 2l4.5 4L4 10" fill="none" stroke="currentColor" strokeWidth="2.2" />
-        </svg>
-        {stepCount(steps.length)}
-      </summary>
+    <Expandable title={stepCount(steps.length)} open={status === "failed"}>
       {list}
-    </details>
+    </Expandable>
   );
 }
 

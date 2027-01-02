@@ -2,6 +2,7 @@ import { readFile, stat } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { parseDocument } from "yaml";
 import { z } from "zod";
+import { OTHER_AREA } from "./contracts.js";
 import { isInFolder, openSourceFiles, type SourceFiles } from "./source-files.js";
 
 const text = z.string("is missing or isn't text").trim().min(1, "is empty");
@@ -76,6 +77,8 @@ const ConfigFile = z.strictObject({
   database: Database.optional(),
   /** Leave it out for an app whose logs can't be read from here. */
   logs: Logs.optional(),
+  /** The parts of the app as its clients see them, not as its code is split. Reports name one. */
+  areas: z.array(text).default([]),
   /** Addresses that say whether the app is healthy. They are only ever asked with GET. */
   healthUrls: z.array(HealthUrl).default([]),
 });
@@ -103,7 +106,7 @@ export async function loadAppConfig(path: string): Promise<AppConfig> {
     const message = `can't read the folder ${folder}: ${(err as Error).message}`;
     throw invalid(path, [{ path: ["source"], message }]);
   }
-  const problems = findBrokenReferences(app, listed);
+  const problems = findProblems(app, listed);
   const logs = app.logs && { ...app.logs, path: resolve(dirname(path), app.logs.path) };
   // A log file may come later, when the app first runs. A Compose file is part of the app.
   if (logs?.source === "docker compose" && !(await isFile(logs.path))) {
@@ -129,9 +132,9 @@ async function readYaml(path: string): Promise<unknown> {
   return document.toJS() ?? {};
 }
 
-/** Checks the fields that point at a file, a folder or another service. */
-function findBrokenReferences(
-  { services, docs }: Pick<AppConfig, "services" | "docs">,
+/** Checks the names that must differ, and the fields that point at a file, a folder or a service. */
+function findProblems(
+  { services, docs, areas }: Pick<AppConfig, "services" | "docs" | "areas">,
   files: string[],
 ): Problem[] {
   const names = services.map((service) => service.name);
@@ -156,6 +159,15 @@ function findBrokenReferences(
     if (files.includes(doc)) return;
     const message = `there is no readable file "${doc}" in the source folder`;
     problems.push({ path: ["docs", i], message });
+  });
+  const areaNames = areas.map((area) => area.toLowerCase());
+  areaNames.forEach((name, i) => {
+    if (name === OTHER_AREA) {
+      const message = `"${areas[i]}" is always there, so leave it out`;
+      problems.push({ path: ["areas", i], message });
+    } else if (areaNames.indexOf(name) !== i) {
+      problems.push({ path: ["areas", i], message: `"${areas[i]}" is listed twice` });
+    }
   });
   return problems;
 }

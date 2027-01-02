@@ -2,7 +2,7 @@ import { posix } from "node:path";
 import { z } from "zod";
 import { defineTool, MAX_SHOWN_LENGTH, type AgentTool } from "./agent-tool.js";
 import type { AppConfig } from "./app-config.js";
-import { isInFolder } from "./source-files.js";
+import { isInFolder, linesOf } from "./source-files.js";
 
 const MAX_LISTED = 400;
 const MAX_LINES = 400;
@@ -94,7 +94,7 @@ export function createCodeTools(app: AppConfig): AgentTool[] {
         const content = await app.files.readText(file);
         if (content === undefined) throw new Error(`"${file}" is too large or isn't text.`);
 
-        const lines = content.replace(/\n$/, "").split("\n");
+        const lines = linesOf(content);
         if (fromLine > lines.length) throw new Error(`"${file}" has only ${lines.length} lines.`);
         const numbered = lines.map((line, i) => `${i + 1}: ${cut(line)}`);
         const shown = takeFitting(numbered.slice(fromLine - 1), MAX_LINES);

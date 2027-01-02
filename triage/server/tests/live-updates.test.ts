@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { describe, expect, it, onTestFinished } from "vitest";
 import { CaseView } from "../src/contracts.js";
 import {
+  findings,
   finishedCase,
   gate,
   listen,
@@ -51,7 +52,7 @@ function steppedApp(steps: string[]) {
         await step(text, "case");
       }
       await gates[steps.length]!.opened;
-      return report;
+      return findings;
     },
   });
   return { app, advance: (i: number) => gates[i]!.open() };
